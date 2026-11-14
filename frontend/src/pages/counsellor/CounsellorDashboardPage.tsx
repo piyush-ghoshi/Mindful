@@ -8,18 +8,20 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { appointmentService } from '../../services/appointmentService';
 import type { Appointment } from '../../types';
+import EmptyState from '../../components/common/EmptyState';
+import SkeletonLoader from '../../components/common/SkeletonLoader';
 
-const StatCard = ({ label, value, sub, icon: Icon, color }: {
+const StatCard = ({ label, value, sub, icon: Icon }: {
   label: string; value: string | number; sub: string;
-  icon: React.ElementType; color: string;
+  icon: React.ElementType;
 }) => (
-  <div className="bg-white dark:bg-slate-800/60 rounded-2xl p-6 border border-slate-100 dark:border-slate-700/50 relative overflow-hidden group">
-    <div className="absolute top-4 right-4 opacity-10 group-hover:opacity-20 transition-opacity">
-      <Icon size={40} className={color} />
+  <div className="bg-white dark:bg-[#18201D] rounded-2xl p-5 border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] shadow-xs relative overflow-hidden">
+    <div className="w-8 h-8 rounded-xl bg-[#2E5A44]/10 dark:bg-[#528D6D]/15 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center mb-3">
+      <Icon size={16} />
     </div>
-    <p className="text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-2">{label}</p>
-    <p className={`text-4xl font-bold ${color}`}>{value}</p>
-    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{sub}</p>
+    <p className="text-2xl font-serif font-bold text-slate-800 dark:text-[#EDEDE8]">{value}</p>
+    <p className="text-xs font-medium text-slate-600 dark:text-[#94A39A] mt-0.5">{label}</p>
+    <p className="text-[10px] text-slate-400 dark:text-[#7A8A82] mt-0.5">{sub}</p>
   </div>
 );
 
@@ -47,8 +49,7 @@ const CounsellorDashboardPage = () => {
       setLoading(true);
       await appointmentService.confirm(id);
       fetchAppointments();
-    } catch (err) {
-      console.error('Failed to confirm appointment:', err);
+    } catch {
       setLoading(false);
     }
   };
@@ -58,8 +59,7 @@ const CounsellorDashboardPage = () => {
       setLoading(true);
       await appointmentService.cancel(id, 'Declined by counsellor');
       fetchAppointments();
-    } catch (err) {
-      console.error('Failed to decline appointment:', err);
+    } catch {
       setLoading(false);
     }
   };
@@ -75,7 +75,7 @@ const CounsellorDashboardPage = () => {
   const uniqueStudentsCount = new Set(appointments.map(a => a.studentId).filter(Boolean)).size;
 
   const startOfWeek = new Date(now);
-  startOfWeek.setDate(now.getDate() - now.getDay()); // Sunday
+  startOfWeek.setDate(now.getDate() - now.getDay());
   startOfWeek.setHours(0, 0, 0, 0);
   const endOfWeek = new Date(startOfWeek);
   endOfWeek.setDate(startOfWeek.getDate() + 7);
@@ -86,9 +86,9 @@ const CounsellorDashboardPage = () => {
 
   const greeting = () => {
     const h = now.getHours();
-    if (h < 12) return 'Good Morning';
-    if (h < 17) return 'Good Afternoon';
-    return 'Good Evening';
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
   };
 
   const fmt = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
@@ -101,135 +101,147 @@ const CounsellorDashboardPage = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-400 dark:text-slate-500">
+          <p className="text-xs text-slate-400 dark:text-[#7A8A82]">
             {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
-          <h1 className="text-3xl font-bold text-slate-800 dark:text-white mt-1">
-            {greeting()}, Dr. {user?.lastName ?? user?.firstName} 👩‍⚕️
+          <h1 className="text-3xl font-serif font-bold text-slate-800 dark:text-[#EDEDE8] mt-1">
+            {greeting()}, Dr. {user?.lastName ?? user?.firstName}
           </h1>
         </div>
-        <div className="flex gap-3 flex-wrap">
-          <Link to="/counsellor/availability"
-            className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:border-teal-400 transition-all">
-            <CalendarCheck size={16} /> Set Availability
+        <div className="flex gap-2.5 flex-wrap">
+          <Link
+            to="/counsellor/availability"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#18201D] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-xl text-xs font-semibold text-slate-700 dark:text-[#EDEDE8] hover:border-[#2E5A44] transition-colors min-h-[38px]"
+          >
+            <CalendarCheck size={14} /> Availability
           </Link>
-          <Link to="/counsellor/notes"
-            className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:border-teal-400 transition-all">
-            <FileText size={16} /> Add Notes
+          <Link
+            to="/counsellor/notes"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#18201D] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-xl text-xs font-semibold text-slate-700 dark:text-[#EDEDE8] hover:border-[#2E5A44] transition-colors min-h-[38px]"
+          >
+            <FileText size={14} /> Clinical Notes
           </Link>
-          <Link to="/counsellor/appointments"
-            className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm">
-            <CalendarCheck size={16} /> View Schedule
+          <Link
+            to="/counsellor/appointments"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#2E5A44] hover:bg-[#234534] dark:bg-[#528D6D] text-white rounded-xl text-xs font-semibold transition-colors shadow-xs min-h-[38px]"
+          >
+            <CalendarCheck size={14} /> Schedule View
           </Link>
         </div>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Today's Sessions" value={today.length} sub="Scheduled today"
-          icon={CalendarCheck} color="text-teal-600 dark:text-teal-400" />
-        <StatCard label="Pending Requests" value={pending.length} sub="Action required"
-          icon={AlertCircle} color="text-amber-600 dark:text-amber-400" />
-        <StatCard label="Total Students" value={uniqueStudentsCount} sub="Under your care"
-          icon={Users} color="text-violet-600 dark:text-violet-400" />
-        <StatCard label="This Week" value={weekSessions.length} sub="Total sessions"
-          icon={TrendingUp} color="text-sky-600 dark:text-sky-400" />
+        <StatCard label="Today's Sessions" value={today.length} sub="Scheduled today" icon={CalendarCheck} />
+        <StatCard label="Pending Requests" value={pending.length} sub="Action required" icon={AlertCircle} />
+        <StatCard label="Total Students" value={uniqueStudentsCount} sub="Under active care" icon={Users} />
+        <StatCard label="This Week" value={weekSessions.length} sub="Total consultations" icon={TrendingUp} />
       </div>
 
       {/* Main grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Upcoming appointments table */}
-        <div className="lg:col-span-2 bg-white dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-700/50 overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700/50 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
-              <CalendarCheck size={18} className="text-teal-500" /> Upcoming Appointments
+        <div className="lg:col-span-2 bg-white dark:bg-[#18201D] rounded-2xl border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] shadow-xs overflow-hidden">
+          <div className="px-6 py-4 border-b border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] flex items-center justify-between">
+            <h2 className="text-sm font-serif font-bold text-slate-800 dark:text-[#EDEDE8] flex items-center gap-2">
+              <CalendarCheck size={16} className="text-[#2E5A44] dark:text-[#528D6D]" /> Upcoming Consultations
             </h2>
-            <Link to="/counsellor/appointments"
-              className="text-sm font-semibold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1">
-              View All <ChevronRight size={14} />
+            <Link
+              to="/counsellor/appointments"
+              className="text-xs font-semibold text-[#2E5A44] dark:text-[#528D6D] hover:underline flex items-center gap-1"
+            >
+              All Sessions <ChevronRight size={13} />
             </Link>
           </div>
 
           {loading ? (
-            <div className="flex items-center justify-center py-12">
-              <div className="w-7 h-7 rounded-full border-4 border-teal-500 border-t-transparent animate-spin" />
+            <div className="p-6 space-y-3">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="flex items-center justify-between py-2">
+                  <SkeletonLoader width="120px" height="16px" rounded="rounded-md" />
+                  <SkeletonLoader width="100px" height="16px" rounded="rounded-md" />
+                  <SkeletonLoader width="80px" height="24px" rounded="rounded-full" />
+                </div>
+              ))}
             </div>
           ) : upcoming.length === 0 ? (
-            <div className="text-center py-12">
-              <CalendarCheck size={40} className="text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-              <p className="text-slate-500 dark:text-slate-400 font-medium">No upcoming appointments</p>
-              <p className="text-slate-400 dark:text-slate-500 text-sm mt-1">Students will appear here once they book sessions.</p>
+            <div className="p-8">
+              <EmptyState
+                icon={CalendarCheck}
+                title="No upcoming sessions"
+                description="Student appointments will appear here once bookings are confirmed."
+              />
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-700/30 border-b border-slate-100 dark:border-slate-700/50">
-                    {['Time', 'Student', 'Mode', 'Status', ''].map(h => (
-                      <th key={h} className="py-3 px-5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{h}</th>
+                  <tr className="bg-[#F8F7F4] dark:bg-[#141C19] border-b border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)]">
+                    {['Time', 'Student', 'Format', 'Status', ''].map(h => (
+                      <th key={h} className="py-2.5 px-5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#7A8A82]">{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-50 dark:divide-slate-700/30">
+                <tbody className="divide-y divide-[rgba(0,0,0,0.04)] dark:divide-[rgba(255,255,255,0.04)]">
                   {upcoming.map(appt => {
                     const TypeIcon = TYPE_ICONS[appt.appointmentType] ?? Video;
                     const isPending = appt.status === 'SCHEDULED';
                     const isConfirmed = appt.status === 'CONFIRMED';
                     return (
-                      <tr key={appt.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/20 transition-colors">
-                        <td className="py-3.5 px-5 text-sm font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                          <p>{fmtDate(appt.scheduledStartTime)}</p>
-                          <p className="text-xs text-slate-400">{fmt(appt.scheduledStartTime)}</p>
+                      <tr key={appt.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                        <td className="py-3 px-5 text-xs text-slate-700 dark:text-[#EDEDE8] whitespace-nowrap">
+                          <p className="font-semibold">{fmtDate(appt.scheduledStartTime)}</p>
+                          <p className="text-[10px] text-slate-400 dark:text-[#7A8A82]">{fmt(appt.scheduledStartTime)}</p>
                         </td>
-                        <td className="py-3.5 px-5">
+                        <td className="py-3 px-5">
                           <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">
+                            <div className="w-7 h-7 rounded-full bg-[#2E5A44]/15 dark:bg-[#528D6D]/20 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center text-[10px] font-bold">
                               {appt.studentId?.slice(0, 2).toUpperCase() ?? 'ST'}
                             </div>
-                            <span className="text-sm text-slate-700 dark:text-slate-300">
+                            <span className="text-xs text-slate-700 dark:text-[#EDEDE8]">
                               {appt.studentId ? `Student #${appt.studentId.slice(-4)}` : 'Student'}
                             </span>
                           </div>
                         </td>
-                        <td className="py-3.5 px-5">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                            appt.appointmentType === 'VIDEO'
-                              ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
-                              : appt.appointmentType === 'IN_PERSON'
-                              ? 'bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300'
-                              : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                          }`}>
-                            <TypeIcon size={12} />
+                        <td className="py-3 px-5">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#F8F7F4] dark:bg-[#141C19] text-slate-600 dark:text-[#94A39A]">
+                            <TypeIcon size={11} />
                             {appt.appointmentType.replace('_', ' ')}
                           </span>
                         </td>
-                        <td className="py-3.5 px-5">
-                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                            isConfirmed ? 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                            : isPending ? 'bg-yellow-50 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300'
-                            : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                        <td className="py-3 px-5">
+                          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            isConfirmed ? 'bg-[#528D6D]/15 text-[#2E5A44] dark:text-[#528D6D]'
+                            : isPending ? 'bg-[#C28E3A]/15 text-[#8C6D1F] dark:text-[#D4A347]'
+                            : 'bg-black/5 text-slate-500'
                           }`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${isConfirmed ? 'bg-green-500' : isPending ? 'bg-yellow-500' : 'bg-slate-400'}`} />
+                            <span className={`w-1.5 h-1.5 rounded-full ${isConfirmed ? 'bg-[#528D6D]' : isPending ? 'bg-[#C28E3A]' : 'bg-slate-400'}`} />
                             {appt.status}
                           </span>
                         </td>
-                        <td className="py-3.5 px-5 text-right">
+                        <td className="py-3 px-5 text-right">
                           {isPending ? (
-                            <div className="flex justify-end gap-2">
-                              <button onClick={() => handleDecline(appt.id)} className="px-3 py-1.5 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                onClick={() => handleDecline(appt.id)}
+                                className="px-2.5 py-1 border border-[rgba(0,0,0,0.1)] dark:border-[rgba(255,255,255,0.1)] text-slate-600 dark:text-[#94A39A] rounded-lg text-xs font-medium hover:bg-black/5 transition-colors"
+                              >
                                 Decline
                               </button>
-                              <button onClick={() => handleConfirm(appt.id)} className="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-semibold transition-colors">
+                              <button
+                                onClick={() => handleConfirm(appt.id)}
+                                className="px-2.5 py-1 bg-[#2E5A44] hover:bg-[#234534] text-white rounded-lg text-xs font-semibold transition-colors"
+                              >
                                 Accept
                               </button>
                             </div>
                           ) : isConfirmed && appt.appointmentType === 'VIDEO' ? (
-                            <button className="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-semibold transition-colors">
-                              Start
+                            <button className="px-3 py-1 bg-[#2E5A44] hover:bg-[#234534] text-white rounded-lg text-xs font-semibold transition-colors">
+                              Enter Room
                             </button>
                           ) : null}
                         </td>
@@ -243,24 +255,23 @@ const CounsellorDashboardPage = () => {
         </div>
 
         {/* Secure messages preview */}
-        <div className="bg-white dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-700/50 flex flex-col">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700/50 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
-              <MessageSquare size={18} className="text-sky-500" /> Messages
+        <div className="bg-white dark:bg-[#18201D] rounded-2xl border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] shadow-xs flex flex-col">
+          <div className="px-6 py-4 border-b border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] flex items-center justify-between">
+            <h2 className="text-sm font-serif font-bold text-slate-800 dark:text-[#EDEDE8] flex items-center gap-2">
+              <MessageSquare size={16} className="text-[#2E5A44] dark:text-[#528D6D]" /> Student Inbox
             </h2>
-            <span className="bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-xs font-bold px-2 py-0.5 rounded-full">
-              0 New
-            </span>
           </div>
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-            <MessageSquare size={40} className="text-slate-300 dark:text-slate-600 mb-3" />
-            <p className="text-slate-500 dark:text-slate-400 font-medium text-sm">No messages yet</p>
-            <p className="text-slate-400 dark:text-slate-500 text-xs mt-1">Student messages will appear here.</p>
+            <MessageSquare size={36} className="text-slate-300 dark:text-[#586860] mb-2" />
+            <p className="text-xs font-semibold text-slate-600 dark:text-[#EDEDE8]">No pending messages</p>
+            <p className="text-[11px] text-slate-400 dark:text-[#7A8A82] mt-0.5">Direct inquiries from students will appear here.</p>
           </div>
-          <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-700/50">
-            <Link to="/counsellor/messages"
-              className="flex items-center justify-center gap-1 text-sm font-semibold text-teal-600 dark:text-teal-400 hover:underline w-full">
-              Open Inbox <ChevronRight size={14} />
+          <div className="px-4 py-3 border-t border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)]">
+            <Link
+              to="/counsellor/messages"
+              className="flex items-center justify-center gap-1 text-xs font-semibold text-[#2E5A44] dark:text-[#528D6D] hover:underline w-full"
+            >
+              Open Messaging Hub <ChevronRight size={13} />
             </Link>
           </div>
         </div>

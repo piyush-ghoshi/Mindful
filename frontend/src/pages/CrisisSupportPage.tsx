@@ -1,115 +1,216 @@
-import { Phone, MessageCircle, Globe, AlertTriangle, Heart, Shield, Clock } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Phone, AlertTriangle, Heart, Clock, Play, Pause, RotateCcw } from 'lucide-react';
 
 const HOTLINES = [
-  { name:'iCall (India)',          number:'9152987821',    description:'Psychosocial helpline by TISS. Mon–Sat, 8am–10pm.', available:'8am – 10pm' },
-  { name:'Vandrevala Foundation',  number:'1860-2662-345', description:'24/7 mental health helpline across India.',          available:'24/7' },
-  { name:'NIMHANS Helpline',       number:'080-46110007',  description:'National Institute of Mental Health helpline.',      available:'24/7' },
-  { name:'Snehi',                  number:'044-24640050',  description:'Emotional support and suicide prevention helpline.', available:'24/7' },
+  { name: 'National Tele-MANAS (India)', number: '14416', description: '24/7 Government Tele-Mental Health Programme. Free, confidential counselling.', available: '24/7' },
+  { name: 'KIRAN Mental Health Helpline', number: '1800-599-0019', description: 'Ministry of Social Justice & Empowerment 24/7 toll-free helpline.', available: '24/7' },
+  { name: 'Vandrevala Foundation', number: '+919999666555', description: '24/7 free clinical counseling & emotional distress support across India.', available: '24/7' },
+  { name: 'iCall Psychosocial Helpline (TISS)', number: '9152987821', description: 'Psychosocial support by trained professionals at TISS. Mon–Sat 8am–10pm.', available: '8am – 10pm' },
+  { name: 'NIMHANS Helpline', number: '080-46110007', description: 'National Institute of Mental Health and Neurosciences crisis line.', available: '24/7' },
 ];
 
-const COPING = [
-  { icon:Heart,  title:'Breathing Exercise', desc:'Box breathing: Inhale 4s → Hold 4s → Exhale 4s → Hold 4s. Repeat 4 times.', bg:'bg-pink-500/10 dark:bg-pink-500/20', color:'text-pink-600 dark:text-pink-300' },
-  { icon:Shield, title:'Grounding Technique', desc:'5-4-3-2-1: Name 5 things you see, 4 you can touch, 3 you hear, 2 you smell, 1 you taste.', bg:'bg-sky-500/10 dark:bg-sky-500/20', color:'text-sky-600 dark:text-sky-300' },
-  { icon:Clock,  title:'Take a Break', desc:'Step away from the situation. A 10-minute walk can significantly reduce stress hormones.', bg:'bg-teal-500/10 dark:bg-teal-500/20', color:'text-teal-600 dark:text-teal-300' },
-];
+const CrisisSupportPage = () => {
+  // Mindful breathing exercise timer state (Part 3 requirement)
+  const [breathingActive, setBreathingActive] = useState(false);
+  const [phaseIndex, setPhaseIndex] = useState(0); // 0: Inhale (4s), 1: Hold (4s), 2: Exhale (4s), 3: Rest (4s)
+  const [secondsLeft, setSecondsLeft] = useState(4);
 
-const CrisisSupportPage = () => (
-  <div className="space-y-8">
-    {/* Emergency banner */}
-    <div className="relative rounded-2xl p-8 overflow-hidden bg-gradient-to-br from-red-600 to-rose-700 dark:from-red-800 dark:to-rose-900 border border-red-500/30 shadow-lg shadow-red-500/20">
-      <div className="absolute -right-8 -top-8 w-40 h-40 bg-white/10 rounded-full blur-3xl pointer-events-none"/>
-      <div className="relative z-10">
-        <div className="flex items-center gap-3 mb-3">
-          <AlertTriangle size={28} className="text-red-200"/>
-          <h1 className="text-2xl font-bold text-white">Crisis Support</h1>
-        </div>
-        <p className="text-red-100 text-base leading-relaxed max-w-2xl">
-          If you or someone you know is in immediate danger, please call emergency services (112) immediately. You are not alone — help is available right now.
-        </p>
-        <a href="tel:112"
-          className="inline-flex items-center gap-2 mt-5 bg-white text-red-700 font-bold px-6 py-3 rounded-xl hover:bg-red-50 transition-colors shadow-sm">
-          <Phone size={18}/>Call Emergency: 112
-        </a>
-      </div>
-    </div>
+  const PHASES = [
+    { label: 'Gently Inhale...', instruction: 'Fill your lungs with slow, calm air.' },
+    { label: 'Hold Gently...', instruction: 'Rest in this still, quiet space.' },
+    { label: 'Slowly Exhale...', instruction: 'Release all tension and tightness.' },
+    { label: 'Rest & Pause...', instruction: 'Notice the peace in your breath.' },
+  ];
 
-    {/* Coping tools */}
-    <section>
-      <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-4">Immediate Coping Tools</h2>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {COPING.map(({ icon:Icon, title, desc, bg, color }) => (
-          <div key={title} className="bg-white dark:bg-slate-800/60 rounded-2xl p-6 border border-slate-100 dark:border-slate-700/50">
-            <div className={`w-12 h-12 rounded-2xl ${bg} flex items-center justify-center mb-4`}>
-              <Icon size={22} className={color}/>
+  useEffect(() => {
+    if (!breathingActive) return;
+
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setPhaseIndex((p) => (p + 1) % 4);
+          return 4;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [breathingActive]);
+
+  const resetBreathing = () => {
+    setBreathingActive(false);
+    setPhaseIndex(0);
+    setSecondsLeft(4);
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-300">
+      {/* ── Emergency Reassurance Banner ── */}
+      <section className="relative rounded-2xl p-6 sm:p-8 overflow-hidden bg-[#B35638] dark:bg-[#8D3B23] text-white border border-[#B35638]/40 shadow-sm">
+        <div className="relative z-10 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+              <AlertTriangle size={20} className="text-white" />
             </div>
-            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-2">{title}</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{desc}</p>
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight">
+              You Are Safe & Not Alone
+            </h1>
           </div>
-        ))}
-      </div>
-    </section>
-
-    {/* Helplines */}
-    <section>
-      <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
-        <Phone size={20} className="text-teal-500"/>Crisis Helplines
-      </h2>
-      <div className="space-y-3">
-        {HOTLINES.map(h => (
-          <div key={h.name}
-            className="bg-white dark:bg-slate-800/60 rounded-2xl p-5 border border-slate-100 dark:border-slate-700/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-teal-500/10 dark:bg-teal-500/20 flex items-center justify-center flex-shrink-0">
-                <Phone size={20} className="text-teal-600 dark:text-teal-400"/>
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-800 dark:text-slate-100">{h.name}</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{h.description}</p>
-                <div className="flex items-center gap-1.5 mt-1">
-                  <Clock size={12} className="text-slate-400"/>
-                  <span className="text-xs text-slate-400 dark:text-slate-500">{h.available}</span>
-                </div>
-              </div>
-            </div>
-            <a href={`tel:${h.number.replace(/-/g,'')}`}
-              className="flex items-center gap-2 px-5 py-2.5 bg-teal-500 hover:bg-teal-600 text-white rounded-xl font-semibold text-sm transition-colors whitespace-nowrap shadow-sm">
-              <Phone size={14}/>{h.number}
+          <p className="text-sm sm:text-base text-white/90 leading-relaxed max-w-2xl">
+            If you are in immediate physical danger, feeling overwhelmed, or experiencing thoughts of self-harm, please reach out to professional emergency personnel immediately. There are caring individuals waiting to listen without judgment.
+          </p>
+          <div className="pt-2 flex flex-wrap gap-3">
+            <a
+              href="tel:112"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white text-[#B35638] font-bold text-sm hover:bg-[#FBFBF9] transition-colors shadow-xs min-h-[44px]"
+            >
+              <Phone size={16} />
+              <span>Call Emergency: 112</span>
+            </a>
+            <a
+              href="tel:14416"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-medium text-sm transition-colors min-h-[44px]"
+            >
+              <Phone size={16} />
+              <span>Tele-MANAS (14416)</span>
             </a>
           </div>
-        ))}
-      </div>
-    </section>
+        </div>
+      </section>
 
-    {/* Online */}
-    <section>
-      <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
-        <Globe size={20} className="text-sky-500"/>Online Support
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {[
-          { title:'iCall Online Counselling', desc:'Book an online session with a trained counsellor.', url:'https://icallhelpline.org', icon:MessageCircle },
-          { title:'NIMHANS Resources', desc:"Access mental health resources from India's premier institute.", url:'https://nimhans.ac.in', icon:Globe },
-        ].map(({ title, desc, url, icon:Icon }) => (
-          <a key={title} href={url} target="_blank" rel="noopener noreferrer"
-            className="bg-white dark:bg-slate-800/60 rounded-2xl p-6 border border-slate-100 dark:border-slate-700/50 hover:shadow-md hover:border-teal-300/50 dark:hover:border-teal-600/50 transition-all group flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-teal-500/10 dark:bg-teal-500/20 flex items-center justify-center flex-shrink-0 group-hover:bg-teal-500/20 dark:group-hover:bg-teal-500/30 transition-colors">
-              <Icon size={22} className="text-teal-600 dark:text-teal-400"/>
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">{title}</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{desc}</p>
-            </div>
-          </a>
-        ))}
-      </div>
-    </section>
+      {/* ── Interactive Mindful Breathing Exercise (Audio/Timer Resilience) ── */}
+      <section className="mindful-card p-6 sm:p-8 space-y-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-[rgba(30,41,35,0.06)] dark:border-[rgba(255,255,255,0.06)] pb-4">
+          <div>
+            <h2 className="text-xl font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8] flex items-center gap-2">
+              <Heart size={20} className="text-[#2E5A44] dark:text-[#528D6D]" />
+              Box Breathing Grounding Space
+            </h2>
+            <p className="text-xs sm:text-sm text-[#586860] dark:text-[#94A39A] mt-0.5">
+              Follow the rhythmic 4-4-4-4 tempo to downregulate your nervous system and soothe acute distress.
+            </p>
+          </div>
 
-    {/* Reminder */}
-    <div className="bg-teal-500/10 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-700/50 rounded-2xl p-6 text-center">
-      <p className="text-teal-700 dark:text-teal-300 font-bold text-lg mb-1">You are not alone.</p>
-      <p className="text-slate-600 dark:text-slate-400 text-sm">Reaching out for help is a sign of strength. Our counsellors are here to support you.</p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setBreathingActive((a) => !a)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2E5A44] hover:bg-[#244836] text-white text-xs font-semibold transition-colors min-h-[44px]"
+            >
+              {breathingActive ? <Pause size={14} /> : <Play size={14} />}
+              <span>{breathingActive ? 'Pause' : 'Start Breathing'}</span>
+            </button>
+            <button
+              onClick={resetBreathing}
+              className="p-2.5 rounded-xl border border-[rgba(30,41,35,0.1)] dark:border-[rgba(255,255,255,0.1)] text-[#586860] dark:text-[#94A39A] hover:bg-[#F4F2EC] dark:hover:bg-[#18201D] transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+              title="Reset"
+              aria-label="Reset timer"
+            >
+              <RotateCcw size={15} />
+            </button>
+          </div>
+        </div>
+
+        {/* Breathing Animation Canvas */}
+        <div className="py-8 flex flex-col items-center justify-center text-center space-y-4">
+          <div
+            className={`w-36 h-36 rounded-full flex flex-col items-center justify-center transition-all duration-1000 border-2 ${
+              breathingActive
+                ? 'scale-110 bg-[#EBF2ED] dark:bg-[#222B27] border-[#2E5A44] dark:border-[#528D6D] shadow-md shadow-[#2E5A44]/10'
+                : 'bg-[#F4F2EC] dark:bg-[#18201D] border-[rgba(30,41,35,0.1)] dark:border-[rgba(255,255,255,0.1)]'
+            }`}
+          >
+            <span className="text-3xl font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8]">
+              {secondsLeft}s
+            </span>
+            <span className="text-xs font-medium text-[#2E5A44] dark:text-[#528D6D]">
+              {PHASES[phaseIndex].label}
+            </span>
+          </div>
+          <p className="text-xs text-[#8E9E96] max-w-xs">
+            {PHASES[phaseIndex].instruction}
+          </p>
+        </div>
+      </section>
+
+      {/* ── 24/7 Verified Indian Crisis Lines ── */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-xl font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8] flex items-center gap-2">
+            <Phone size={20} className="text-[#2E5A44] dark:text-[#528D6D]" />
+            Direct Support Helplines
+          </h2>
+          <p className="text-xs sm:text-sm text-[#586860] dark:text-[#94A39A] mt-0.5">
+            Free, confidential, and staffed by compassionate professionals.
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          {HOTLINES.map((h) => (
+            <div
+              key={h.name}
+              className="mindful-card p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all duration-300"
+            >
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-xl bg-[#EBF2ED] dark:bg-[#222B27] text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Phone size={20} />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8]">
+                      {h.name}
+                    </h3>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2E5A44] dark:text-[#528D6D] bg-[#EBF2ED] dark:bg-[#222B27] px-2 py-0.5 rounded-full">
+                      <Clock size={11} />
+                      {h.available}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#586860] dark:text-[#94A39A]">
+                    {h.description}
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href={`tel:${h.number.replace(/\s+/g, '')}`}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#2E5A44] hover:bg-[#244836] text-white text-xs sm:text-sm font-semibold transition-colors shadow-xs w-full sm:w-auto min-h-[44px]"
+              >
+                <Phone size={14} />
+                <span>Call {h.number}</span>
+              </a>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── Grounding Techniques ── */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8]">
+          5-4-3-2-1 Grounding Method
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+          {[
+            { count: '5', label: 'See', desc: '5 things around you' },
+            { count: '4', label: 'Feel', desc: '4 textures you touch' },
+            { count: '3', label: 'Hear', desc: '3 distinct sounds' },
+            { count: '2', label: 'Smell', desc: '2 scents nearby' },
+            { count: '1', label: 'Taste', desc: '1 physical sensation' },
+          ].map(({ count, label, desc }) => (
+            <div
+              key={count}
+              className="mindful-card p-4 text-center space-y-1 bg-[#F4F2EC] dark:bg-[#18201D] border border-[rgba(30,41,35,0.06)] dark:border-[rgba(255,255,255,0.06)]"
+            >
+              <span className="text-xl font-serif font-bold text-[#2E5A44] dark:text-[#528D6D]">
+                {count}
+              </span>
+              <p className="text-xs font-semibold text-[#1C2420] dark:text-[#EDEDE8]">{label}</p>
+              <p className="text-[11px] text-[#8E9E96]">{desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
-  </div>
-);
+  );
+};
 
 export default CrisisSupportPage;

@@ -1,32 +1,40 @@
 import { useState } from 'react';
 import { moodService } from '../services/moodService';
 import type { MoodEntry } from '../types';
-import { BookOpen, TrendingUp, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
+import { BookOpen, Calendar, ChevronDown, ChevronUp, Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
+import EmptyState from '../components/common/EmptyState';
 
 const EMOTIONS = [
-  { id: 'happy',   emoji: '😊', label: 'Happy'   },
-  { id: 'calm',    emoji: '😌', label: 'Calm'    },
-  { id: 'neutral', emoji: '😐', label: 'Neutral' },
-  { id: 'anxious', emoji: '😰', label: 'Anxious' },
-  { id: 'sad',     emoji: '😢', label: 'Sad'     },
-  { id: 'stressed',emoji: '😫', label: 'Stressed'},
-  { id: 'angry',   emoji: '😠', label: 'Angry'   },
-  { id: 'excited', emoji: '🤩', label: 'Excited' },
+  { id: 'happy',   emoji: '😊', label: 'Joyful'   },
+  { id: 'calm',    emoji: '😌', label: 'Serene'   },
+  { id: 'neutral', emoji: '😐', label: 'Balanced' },
+  { id: 'anxious', emoji: '😰', label: 'Anxious'  },
+  { id: 'sad',     emoji: '😢', label: 'Tender'   },
+  { id: 'stressed',emoji: '😫', label: 'Weary'    },
+  { id: 'angry',   emoji: '😠', label: 'Restless' },
+  { id: 'excited', emoji: '🤩', label: 'Inspired' },
 ];
 
-const MOOD_LABELS: Record<number, string> = {
-  1:'Very Low',2:'Low',3:'Below Average',4:'Fair',5:'Okay',
-  6:'Good',7:'Pretty Good',8:'Great',9:'Excellent',10:'Amazing',
+const MOOD_DESCRIPTIONS: Record<number, string> = {
+  1: 'Very Low — Seeking comfort',
+  2: 'Low — Feeling heavy',
+  3: 'Somewhat Low — Low energy',
+  4: 'Subdued — A bit foggy',
+  5: 'Neutral — Centered',
+  6: 'Fair — Steady',
+  7: 'Good — Calmly content',
+  8: 'Very Good — Uplifted',
+  9: 'Joyful — Flowing easily',
+  10: 'Thriving — Deeply grounded',
 };
 
-const MOOD_COLORS: Record<number, string> = {
-  1:'#ef4444',2:'#f97316',3:'#f59e0b',4:'#eab308',5:'#84cc16',
-  6:'#22c55e',7:'#10b981',8:'#14b8a6',9:'#06b6d4',10:'#3b82f6',
-};
-
-const input = 'w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 transition-all';
+const inputStyles =
+  'w-full bg-[#FBFBF9] dark:bg-[#111614] border border-[rgba(30,41,35,0.12)] dark:border-[rgba(255,255,255,0.1)] rounded-xl px-4 py-3 text-sm text-[#1C2420] dark:text-[#EDEDE8] placeholder:text-[#8E9E96] focus:outline-none focus:border-[#2E5A44] dark:focus:border-[#528D6D] transition-colors duration-200';
 
 const MoodJournalPage = () => {
+  const { showToast } = useToast();
+
   const [moodRating, setMoodRating] = useState(7);
   const [selectedEmotions, setSelectedEmotions] = useState<string[]>([]);
   const [energyLevel, setEnergyLevel] = useState(3);
@@ -35,21 +43,30 @@ const MoodJournalPage = () => {
   const [triggers, setTriggers] = useState('');
   const [activities, setActivities] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState('');
+  const [fieldError, setFieldError] = useState('');
+
   const [history, setHistory] = useState<MoodEntry[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
-  const toggleEmotion = (id: string) =>
-    setSelectedEmotions(p => p.includes(id) ? p.filter(e => e !== id) : [...p, id]);
+  const toggleEmotion = (id: string) => {
+    setSelectedEmotions((prev) =>
+      prev.includes(id) ? prev.filter((e) => e !== id) : [...prev, id]
+    );
+    if (fieldError) setFieldError('');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEmotions.length) { setError('Please select at least one emotion'); return; }
+    if (!selectedEmotions.length) {
+      setFieldError('Please select at least one emotional state that reflects you right now.');
+      return;
+    }
+
     try {
-      setSubmitting(true); setError('');
-      // Backend accepts moodRating 1-5; UI uses 1-10 scale → map down
+      setSubmitting(true);
+      setFieldError('');
+
       const backendRating = Math.max(1, Math.min(5, Math.round(moodRating / 2)));
       await moodService.recordMoodEntry({
         moodRating: backendRating,
@@ -57,78 +74,128 @@ const MoodJournalPage = () => {
         energyLevel,
         sleepQuality,
         journalText: journalText.trim() || undefined,
-        triggers: triggers.split(',').map(t => t.trim()).filter(Boolean),
-        activities: activities.split(',').map(a => a.trim()).filter(Boolean),
+        triggers: triggers.split(',').map((t) => t.trim()).filter(Boolean),
+        activities: activities.split(',').map((a) => a.trim()).filter(Boolean),
         recordedAt: new Date().toISOString(),
       });
-      setSuccess(true);
-      setSelectedEmotions([]); setJournalText(''); setTriggers(''); setActivities('');
-      setMoodRating(7); setEnergyLevel(3); setSleepQuality(3);
-      setTimeout(() => setSuccess(false), 4000);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save mood entry');
-    } finally { setSubmitting(false); }
+
+      showToast('Your reflection has been gently saved to your journal.', 'success');
+      setSelectedEmotions([]);
+      setJournalText('');
+      setTriggers('');
+      setActivities('');
+      setMoodRating(7);
+      setEnergyLevel(3);
+      setSleepQuality(3);
+    } catch (err: unknown) {
+      const msg = (err as { message?: string })?.message || 'Failed to save mood entry';
+      setFieldError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const loadHistory = async () => {
-    if (showHistory) { setShowHistory(false); return; }
+    if (showHistory) {
+      setShowHistory(false);
+      return;
+    }
     try {
       setLoadingHistory(true);
       const res = await moodService.getMoodHistory(30);
-      setHistory((res.entries ?? []).map(e => ({
-        ...e,
-        // map backend 1-5 rating back to 1-10 for display
-        moodRating: e.moodRating * 2,
-      })));
+      setHistory(
+        (res.entries ?? []).map((e) => ({
+          ...e,
+          moodRating: e.moodRating * 2,
+        }))
+      );
       setShowHistory(true);
-    } catch { setHistory([]); setShowHistory(true); }
-    finally { setLoadingHistory(false); }
+    } catch {
+      setHistory([]);
+      setShowHistory(true);
+    } finally {
+      setLoadingHistory(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* ── Page Header ── */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 dark:text-white flex items-center gap-3">
-            <BookOpen size={28} className="text-teal-500" />
-            Mood Journal
+          <h1 className="text-3xl font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8] flex items-center gap-3">
+            <BookOpen size={28} className="text-[#2E5A44] dark:text-[#528D6D]" />
+            Mindful Journal
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Track how you're feeling today</p>
+          <p className="text-sm text-[#586860] dark:text-[#94A39A] mt-1 max-w-prose">
+            A quiet space to honor how you are feeling, release mental clutter, and recognize patterns.
+          </p>
         </div>
+
         <button
+          type="button"
           onClick={loadHistory}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+          disabled={loadingHistory}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[rgba(30,41,35,0.12)] dark:border-[rgba(255,255,255,0.12)] hover:bg-[#F4F2EC] dark:hover:bg-[#18201D] text-xs font-semibold text-[#1C2420] dark:text-[#EDEDE8] transition-colors"
         >
-          <Calendar size={16} />
-          {loadingHistory ? 'Loading…' : showHistory ? 'Hide History' : 'View History'}
-          {showHistory ? <ChevronUp size={14}/> : <ChevronDown size={14}/>}
+          {loadingHistory ? (
+            <Loader2 size={14} className="animate-spin text-[#2E5A44]" />
+          ) : (
+            <Calendar size={14} />
+          )}
+          <span>{showHistory ? 'Hide Journal Log' : 'View Past Entries'}</span>
+          {showHistory ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
       </div>
 
-      {/* History */}
+      {/* ── Historical Log (Collapsible) ── */}
       {showHistory && (
-        <div className="bg-white dark:bg-slate-800/60 rounded-2xl p-6 border border-slate-100 dark:border-slate-700/50">
-          <h2 className="text-lg font-semibold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
-            <TrendingUp size={18} className="text-teal-500"/>Last 30 Days
+        <div className="mindful-card p-6 space-y-4 animate-in fade-in duration-300">
+          <h2 className="text-base font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8] flex items-center gap-2">
+            <Sparkles size={16} className="text-[#2E5A44] dark:text-[#528D6D]" />
+            Past 30 Days Check-ins
           </h2>
+
           {history.length === 0 ? (
-            <p className="text-slate-400 dark:text-slate-500 text-sm text-center py-6">No mood entries yet. Start tracking below!</p>
+            <EmptyState
+              title="No reflections recorded yet"
+              description="Your previous entries will appear here once you log your thoughts."
+            />
           ) : (
-            <div className="space-y-3 max-h-64 overflow-y-auto">
-              {history.map(entry => (
-                <div key={entry.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-700/50">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm"
-                      style={{ backgroundColor: MOOD_COLORS[entry.moodRating] ?? '#14b8a6' }}>
-                      {entry.moodRating}
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{entry.emotions.join(', ')}</p>
-                      <p className="text-xs text-slate-400">{new Date(entry.recordedAt).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</p>
-                    </div>
+            <div className="divide-y divide-[rgba(30,41,35,0.06)] dark:divide-[rgba(255,255,255,0.06)]">
+              {history.map((entry) => (
+                <div key={entry.id} className="py-3.5 space-y-1.5 first:pt-0 last:pb-0">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-[#8E9E96]">
+                      {new Date(entry.createdAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                    <span className="text-xs font-semibold text-[#2E5A44] dark:text-[#528D6D] bg-[#EBF2ED] dark:bg-[#222B27] px-2.5 py-0.5 rounded-full">
+                      Score: {entry.moodRating}/10
+                    </span>
                   </div>
-                  {entry.journalText && <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate hidden sm:block">{entry.journalText}</p>}
+                  {entry.emotions && entry.emotions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {entry.emotions.map((em) => (
+                        <span
+                          key={em}
+                          className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#F4F2EC] dark:bg-[#1F2925] text-[#586860] dark:text-[#94A39A]"
+                        >
+                          {em}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {entry.journalText && (
+                    <p className="text-xs text-[#1C2420] dark:text-[#EDEDE8] italic">
+                      "{entry.journalText}"
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
@@ -136,108 +203,180 @@ const MoodJournalPage = () => {
         </div>
       )}
 
-      {/* Check-in form */}
-      <div className="bg-white dark:bg-slate-800/60 rounded-2xl p-8 border border-slate-100 dark:border-slate-700/50 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-6">Daily Check-In</h2>
-
-        {success && <div className="mb-6 p-4 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-700 text-teal-700 dark:text-teal-300 text-sm font-medium">✅ Mood entry saved! Keep it up.</div>}
-        {error  && <div className="mb-6 p-4 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 text-red-700 dark:text-red-300 text-sm">{error}</div>}
-
+      {/* ── Journal Form ── */}
+      <div className="mindful-card p-6 sm:p-8 space-y-8">
         <form onSubmit={handleSubmit} className="space-y-8">
-          {/* Mood slider */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <label className="text-sm font-bold text-slate-700 dark:text-slate-200">Overall Mood</label>
-              <div className="flex items-center gap-2">
-                <span className="text-3xl font-bold" style={{ color: MOOD_COLORS[moodRating] }}>{moodRating}</span>
-                <span className="text-sm text-slate-500 dark:text-slate-400">{MOOD_LABELS[moodRating]}</span>
-              </div>
+          {/* Section 1: Mood Slider */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8]">
+                Overall Emotional Well-being
+              </label>
+              <span className="text-xs font-medium text-[#2E5A44] dark:text-[#528D6D] bg-[#EBF2ED] dark:bg-[#222B27] px-3 py-1 rounded-full">
+                {MOOD_DESCRIPTIONS[moodRating]} ({moodRating}/10)
+              </span>
             </div>
-            <input type="range" min={1} max={10} value={moodRating}
-              onChange={e => setMoodRating(Number(e.target.value))}
-              className="w-full h-2 rounded-full appearance-none cursor-pointer"
-              style={{ background: `linear-gradient(to right, ${MOOD_COLORS[moodRating]} ${(moodRating-1)*11.1}%, #334155 ${(moodRating-1)*11.1}%)` }}
-            />
-            <div className="flex justify-between text-xs text-slate-400 mt-1"><span>Very Low</span><span>Amazing</span></div>
-          </div>
 
-          {/* Emotions */}
-          <div>
-            <label className="text-sm font-bold text-slate-700 dark:text-slate-200 block mb-3">
-              How are you feeling? <span className="text-slate-400 font-normal">(select all that apply)</span>
-            </label>
-            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-              {EMOTIONS.map(({ id, emoji, label }) => (
-                <button key={id} type="button" onClick={() => toggleEmotion(id)}
-                  className={`flex flex-col items-center gap-1 p-3 rounded-xl border-2 transition-all ${
-                    selectedEmotions.includes(id)
-                      ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/40 dark:border-teal-400'
-                      : 'border-slate-100 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500 bg-white dark:bg-slate-800/40'
-                  }`}>
-                  <span className="text-2xl">{emoji}</span>
-                  <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">{label}</span>
-                </button>
-              ))}
+            <input
+              type="range"
+              min={1}
+              max={10}
+              value={moodRating}
+              onChange={(e) => setMoodRating(Number(e.target.value))}
+              className="w-full h-2 rounded-full appearance-none cursor-pointer bg-[#EBF2ED] dark:bg-[#222B27] accent-[#2E5A44]"
+            />
+            <div className="flex justify-between text-[11px] text-[#8E9E96]">
+              <span>Tender / Overwhelmed (1)</span>
+              <span>Centered (5)</span>
+              <span>Grounded / Joyful (10)</span>
             </div>
           </div>
 
-          {/* Energy + Sleep */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {[
-              { label:'Energy Level', value:energyLevel, setter:setEnergyLevel, labels:['Drained','Low','Moderate','High','Energized'] },
-              { label:'Sleep Quality', value:sleepQuality, setter:setSleepQuality, labels:['Very Poor','Poor','Fair','Good','Excellent'] },
-            ].map(({ label, value, setter, labels }) => (
-              <div key={label}>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-200">{label}</label>
-                  <span className="text-sm text-teal-600 dark:text-teal-400 font-medium">{labels[value-1]}</span>
-                </div>
-                <div className="flex gap-2">
-                  {[1,2,3,4,5].map(v => (
-                    <button key={v} type="button" onClick={() => setter(v)}
-                      className={`flex-1 h-9 rounded-xl text-sm font-bold transition-all ${
-                        v <= value
-                          ? 'bg-teal-500 dark:bg-teal-600 text-white shadow-sm'
-                          : 'bg-slate-100 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700'
-                      }`}>{v}</button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Journal */}
-          <div>
-            <label className="text-sm font-bold text-slate-700 dark:text-slate-200 block mb-2">
-              Journal Notes <span className="text-slate-400 font-normal">(optional)</span>
+          {/* Section 2: Emotion Selector */}
+          <div className="space-y-3">
+            <label className="text-sm font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8] block">
+              What feelings are present right now?
+              <span className="block text-xs font-sans font-normal text-[#8E9E96] mt-0.5">
+                Select any that resonate with your current moment.
+              </span>
             </label>
-            <textarea value={journalText} onChange={e => setJournalText(e.target.value)}
-              placeholder="Write about your day, thoughts, or feelings…"
-              maxLength={500} rows={4}
-              className={`${input} resize-none`}
-            />
-            <p className="text-xs text-slate-400 text-right mt-1">{journalText.length}/500</p>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {EMOTIONS.map(({ id, emoji, label }) => {
+                const isSelected = selectedEmotions.includes(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => toggleEmotion(id)}
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-all duration-200 min-h-[48px] ${
+                      isSelected
+                        ? 'border-[#2E5A44] bg-[#EBF2ED] dark:bg-[#222B27] dark:border-[#528D6D]'
+                        : 'border-[rgba(30,41,35,0.08)] dark:border-[rgba(255,255,255,0.08)] bg-white dark:bg-[#18201D] hover:border-[#2E5A44]/40'
+                    }`}
+                  >
+                    <span className="text-xl flex-shrink-0">{emoji}</span>
+                    <span
+                      className={`text-xs font-medium ${
+                        isSelected
+                          ? 'text-[#2E5A44] dark:text-[#528D6D] font-semibold'
+                          : 'text-[#586860] dark:text-[#94A39A]'
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {fieldError && (
+              <p className="text-xs text-[#B35638] dark:text-[#E27D60] font-medium pt-1">
+                {fieldError}
+              </p>
+            )}
           </div>
 
-          {/* Triggers + Activities */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {[
-              { label:'Triggers', value:triggers, setter:setTriggers, placeholder:'e.g., work stress, lack of sleep' },
-              { label:'Activities', value:activities, setter:setActivities, placeholder:'e.g., exercise, meditation' },
-            ].map(({ label, value, setter, placeholder }) => (
-              <div key={label}>
-                <label className="text-sm font-bold text-slate-700 dark:text-slate-200 block mb-2">
-                  {label} <span className="text-slate-400 font-normal">(comma-separated)</span>
+          {/* Section 3: Energy & Sleep Balance */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
+            {/* Energy */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-[#8E9E96]">
+                  Energy Level
                 </label>
-                <input type="text" value={value} onChange={e => setter(e.target.value)} placeholder={placeholder} className={input}/>
+                <span className="text-xs font-medium text-[#2E5A44] dark:text-[#528D6D]">
+                  {['Depleted', 'Low', 'Balanced', 'Vibrant', 'Abundant'][energyLevel - 1]}
+                </span>
               </div>
-            ))}
+              <div className="flex gap-2">
+                {[1, 2, 3, 4, 5].map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setEnergyLevel(level)}
+                    className={`flex-1 h-9 rounded-lg text-xs font-semibold transition-all duration-200 ${
+                      level <= energyLevel
+                        ? 'bg-[#2E5A44] text-white'
+                        : 'bg-[#F4F2EC] dark:bg-[#111614] text-[#8E9E96] hover:bg-[#EBF2ED]'
+                    }`}
+                  >
+                    {level}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Sleep */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-[#8E9E96]">
+                  Sleep Restfulness
+                </label>
+                <span className="text-xs font-medium text-[#2E5A44] dark:text-[#528D6D]">
+                  {['Restless', 'Broken', 'Adequate', 'Sound', 'Deeply Restored'][sleepQuality - 1]}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                {[1, 2, 3, 4, 5].map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setSleepQuality(level)}
+                    className={`flex-1 h-9 rounded-lg text-xs font-semibold transition-all duration-200 ${
+                      level <= sleepQuality
+                        ? 'bg-[#2E5A44] text-white'
+                        : 'bg-[#F4F2EC] dark:bg-[#111614] text-[#8E9E96] hover:bg-[#EBF2ED]'
+                    }`}
+                  >
+                    {level}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <button type="submit" disabled={submitting}
-            className="w-full bg-teal-500 hover:bg-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500 text-white font-bold py-4 rounded-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed text-base shadow-lg shadow-teal-500/20">
-            {submitting ? 'Saving…' : 'Save Mood Entry'}
-          </button>
+          {/* Section 4: Journal Reflections */}
+          <div className="space-y-2">
+            <label className="text-sm font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8] block">
+              Personal Reflections
+              <span className="block text-xs font-sans font-normal text-[#8E9E96] mt-0.5">
+                Optional: Anything on your mind that you would like to gently release.
+              </span>
+            </label>
+            <textarea
+              value={journalText}
+              onChange={(e) => setJournalText(e.target.value)}
+              placeholder="What are your thoughts or reflections today?"
+              rows={4}
+              maxLength={500}
+              className={`${inputStyles} resize-none`}
+            />
+            <div className="flex justify-end text-[11px] text-[#8E9E96]">
+              {journalText.length}/500
+            </div>
+          </div>
+
+          {/* Submit Button */}
+          <div className="pt-2">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-[#2E5A44] hover:bg-[#244836] text-white text-sm font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs min-h-[48px]"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  <span>Saving gently...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={16} />
+                  <span>Record Mood Entry</span>
+                </>
+              )}
+            </button>
+          </div>
         </form>
       </div>
     </div>

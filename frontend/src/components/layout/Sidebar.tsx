@@ -6,119 +6,142 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
-interface SidebarProps { open: boolean; onClose: () => void; }
+interface SidebarProps {
+  open: boolean;
+  onClose: () => void;
+}
 
 const navItems = [
-  { to: '/dashboard',        icon: LayoutDashboard, label: 'Dashboard',       color: 'text-teal-600 dark:text-teal-400',   bg: 'bg-teal-500/10 dark:bg-teal-500/20' },
-  { to: '/mood-journal',     icon: BookOpen,        label: 'Mood Journal',     color: 'text-violet-600 dark:text-violet-400', bg: 'bg-violet-500/10 dark:bg-violet-500/20' },
-  { to: '/appointments',     icon: CalendarCheck,   label: 'Appointments',     color: 'text-sky-600 dark:text-sky-400',     bg: 'bg-sky-500/10 dark:bg-sky-500/20' },
-  { to: '/messages',         icon: MessageSquare,   label: 'Messages',         color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-500/10 dark:bg-emerald-500/20' },
-  { to: '/forum',            icon: Users,           label: 'Community Forum',  color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/10 dark:bg-amber-500/20' },
-  { to: '/resources',        icon: Library,         label: 'Resource Hub',     color: 'text-rose-600 dark:text-rose-400',   bg: 'bg-rose-500/10 dark:bg-rose-500/20' },
-  { to: '/wellness-tracker', icon: TrendingUp,      label: 'Wellness Tracker', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-500/10 dark:bg-orange-500/20' },
-  { to: '/mindbot',         icon: Bot,            label: 'AI MindBot',       color: 'text-teal-600 dark:text-teal-400',     bg: 'bg-teal-500/10 dark:bg-teal-500/20' },
-  { to: '/my-profile',       icon: User,            label: 'My Profile',       color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-500/10 dark:bg-indigo-500/20' },
+  { to: '/dashboard',        icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/mood-journal',     icon: BookOpen,        label: 'Mood Journal' },
+  { to: '/appointments',     icon: CalendarCheck,   label: 'Appointments' },
+  { to: '/messages',         icon: MessageSquare,   label: 'Messages' },
+  { to: '/forum',            icon: Users,           label: 'Community Forum' },
+  { to: '/resources',        icon: Library,         label: 'Resource Hub' },
+  { to: '/wellness-tracker', icon: TrendingUp,      label: 'Wellness Tracker' },
+  { to: '/mindbot',          icon: Bot,             label: 'MindBot AI' },
+  { to: '/my-profile',       icon: User,            label: 'My Profile' },
 ];
 
 const Sidebar = ({ open, onClose }: SidebarProps) => {
   const { logout, user } = useAuth();
   const navigate = useNavigate();
-  const handleLogout = async () => { await logout(); navigate('/login'); };
 
-  const avatarColors = ['from-teal-400 to-emerald-500', 'from-violet-400 to-purple-500', 'from-sky-400 to-blue-500', 'from-rose-400 to-pink-500', 'from-amber-400 to-orange-500'];
-  const avatarGradient = avatarColors[(user?.firstName?.charCodeAt(0) ?? 0) % avatarColors.length];
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
 
   return (
-    <>
-      <aside className={`
-        fixed md:static inset-y-0 left-0 z-30 w-64 h-screen flex flex-col
-        bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl
-        border-r border-teal-100/60 dark:border-slate-800/60
-        shadow-lg dark:shadow-slate-900/50
-        transform transition-transform duration-200 ease-out
+    <aside
+      aria-label="Student Navigation"
+      className={`
+        fixed md:static inset-y-0 left-0 z-40 w-64 h-screen flex flex-col
+        bg-[#FFFFFF] dark:bg-[#18201D]
+        border-r border-[rgba(30,41,35,0.07)] dark:border-[rgba(255,255,255,0.07)]
+        transition-transform duration-300 ease-out
         ${open ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-      `}>
-        <div className="flex flex-col h-full p-3 gap-1">
-
-          {/* Brand */}
-          <div className="flex items-center gap-2.5 px-3 pt-3 pb-4 mb-1">
-            <img src="/mindful-logo.png" alt="Mindful" className="w-9 h-9 rounded-xl object-cover shadow-md shadow-teal-500/30 flex-shrink-0" />
-            <div>
-              <h1 className="text-base font-black text-transparent bg-clip-text bg-gradient-to-r from-teal-600 to-emerald-600 dark:from-teal-400 dark:to-emerald-400 leading-tight">Mindful</h1>
-              <p className="text-[10px] text-slate-500 dark:text-slate-500 leading-tight">Student Portal</p>
-            </div>
+      `}
+    >
+      <div className="flex flex-col h-full p-4 gap-1">
+        {/* Brand */}
+        <div className="flex items-center gap-3 px-3 py-3 mb-2">
+          <div className="w-9 h-9 rounded-xl bg-[#EBF2ED] dark:bg-[#222B27] flex items-center justify-center text-[#2E5A44] dark:text-[#528D6D] flex-shrink-0">
+            <Heart size={20} className="fill-[#2E5A44]/20 dark:fill-[#528D6D]/30" />
           </div>
-
-          {/* Main nav */}
-          <nav className="flex-1 flex flex-col gap-0.5 overflow-y-auto">
-            {navItems.map(({ to, icon: Icon, label, color, bg }) => (
-              <NavLink key={to} to={to} onClick={onClose}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
-                    isActive
-                      ? 'bg-gradient-to-r from-teal-500/10 to-emerald-500/10 dark:from-teal-500/20 dark:to-emerald-500/20 text-teal-700 dark:text-teal-300 shadow-sm border border-teal-200/50 dark:border-teal-700/30'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
-                  }`
-                }>
-                {({ isActive }) => (
-                  <>
-                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-all ${isActive ? bg : 'bg-transparent'}`}>
-                      <Icon size={15} className={isActive ? color : 'text-slate-500 dark:text-slate-500'} />
-                    </div>
-                    {label}
-                  </>
-                )}
-              </NavLink>
-            ))}
-
-            {/* placeholder for future items */}
-          </nav>
-
-          {/* Bottom section */}
-          <div className="flex flex-col gap-1 pt-3 mt-1 border-t border-teal-100/50 dark:border-slate-800/60">
-            {/* Crisis Support */}
-            <NavLink to="/crisis-support" onClick={onClose}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors border border-red-100 dark:border-red-800/30">
-              <div className="w-7 h-7 rounded-lg bg-red-100 dark:bg-red-900/40 flex items-center justify-center flex-shrink-0">
-                <AlertTriangle size={15} className="text-red-600 dark:text-red-400" />
-              </div>
-              Crisis Support
-              <Heart size={13} className="ml-auto text-red-400 fill-red-400" />
-            </NavLink>
-
-            <NavLink to="/profile" onClick={onClose}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                  isActive ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                }`
-              }>
-              <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0">
-                <Settings size={15} className="text-slate-500" />
-              </div>
-              Settings
-            </NavLink>
-
-            {/* User card */}
-            <div className="flex items-center justify-between px-3 py-2.5 mt-1 rounded-xl bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-slate-800/80 dark:to-slate-800/80 border border-teal-100/60 dark:border-slate-700/60">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${avatarGradient} flex items-center justify-center text-white text-sm font-black flex-shrink-0 shadow-sm`}>
-                  {user?.firstName?.[0] ?? 'U'}{user?.lastName?.[0] ?? ''}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate leading-tight">{user?.firstName} {user?.lastName}</p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-500 truncate leading-tight">{user?.email}</p>
-                </div>
-              </div>
-              <button onClick={handleLogout}
-                className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-slate-400 hover:text-red-500 transition-colors flex-shrink-0"
-                aria-label="Sign out">
-                <LogOut size={15} />
-              </button>
-            </div>
+          <div>
+            <span className="font-serif text-lg font-bold tracking-tight text-[#1C2420] dark:text-[#EDEDE8]">
+              Mindful
+            </span>
+            <p className="text-[11px] text-[#8E9E96] dark:text-[#586860] uppercase tracking-wider font-medium">
+              Student Sanctuary
+            </p>
           </div>
         </div>
-      </aside>
-    </>
+
+        {/* Main Navigation */}
+        <nav className="flex-1 flex flex-col gap-1 overflow-y-auto pr-1">
+          {navItems.map(({ to, icon: Icon, label }) => (
+            <NavLink
+              key={to}
+              to={to}
+              onClick={onClose}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 min-h-[44px] ${
+                  isActive
+                    ? 'bg-[#EBF2ED] dark:bg-[#222B27] text-[#2E5A44] dark:text-[#528D6D] font-semibold border border-[rgba(46,90,68,0.15)] dark:border-[rgba(82,141,109,0.2)]'
+                    : 'text-[#586860] dark:text-[#94A39A] hover:bg-[#F4F2EC] dark:hover:bg-[#1F2925] hover:text-[#1C2420] dark:hover:text-[#EDEDE8]'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon
+                    size={18}
+                    className={`flex-shrink-0 transition-colors ${
+                      isActive ? 'text-[#2E5A44] dark:text-[#528D6D]' : 'text-[#8E9E96] dark:text-[#586860]'
+                    }`}
+                  />
+                  <span>{label}</span>
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* Footer Navigation Section */}
+        <div className="flex flex-col gap-1 pt-3 border-t border-[rgba(30,41,35,0.06)] dark:border-[rgba(255,255,255,0.06)]">
+          {/* Crisis Support */}
+          <NavLink
+            to="/crisis-support"
+            onClick={onClose}
+            className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-[#FDF2EE] dark:bg-[#B35638]/10 text-[#B35638] dark:text-[#E27D60] hover:bg-[#FCE6DF] dark:hover:bg-[#B35638]/20 transition-colors min-h-[44px]"
+          >
+            <AlertTriangle size={18} className="flex-shrink-0" />
+            <span className="font-semibold">Crisis Support</span>
+          </NavLink>
+
+          {/* Settings */}
+          <NavLink
+            to="/profile"
+            onClick={onClose}
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors min-h-[44px] ${
+                isActive
+                  ? 'bg-[#EBF2ED] dark:bg-[#222B27] text-[#2E5A44] dark:text-[#528D6D]'
+                  : 'text-[#586860] dark:text-[#94A39A] hover:bg-[#F4F2EC] dark:hover:bg-[#1F2925]'
+              }`
+            }
+          >
+            <Settings size={18} className="flex-shrink-0 text-[#8E9E96]" />
+            <span>Settings</span>
+          </NavLink>
+
+          {/* User Profile Mini Bar */}
+          <div className="flex items-center justify-between px-3 py-2.5 mt-1 rounded-xl bg-[#F4F2EC] dark:bg-[#111614] border border-[rgba(30,41,35,0.05)] dark:border-[rgba(255,255,255,0.05)]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-[#2E5A44] text-white flex items-center justify-center text-xs font-semibold flex-shrink-0">
+                {user?.firstName?.[0] || 'U'}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#1C2420] dark:text-[#EDEDE8] truncate">
+                  {user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Mindful User'}
+                </p>
+                <p className="text-[10px] text-[#8E9E96] truncate">{user?.email || ''}</p>
+              </div>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="p-1.5 rounded-lg text-[#8E9E96] hover:text-[#B35638] hover:bg-white dark:hover:bg-[#18201D] transition-colors"
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
   );
 };
 

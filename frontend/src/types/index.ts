@@ -93,6 +93,9 @@ export interface Appointment {
   id: string;
   studentId: string;
   counsellorId: string;
+  counsellorName?: string;
+  counsellor?: { fullName?: string; firstName?: string; lastName?: string };
+  studentName?: string;
   scheduledStartTime: string;
   scheduledEndTime: string;
   status: AppointmentStatus;

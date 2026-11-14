@@ -14,3 +14,4 @@ jobs:
         run: |
           echo "Pinging Mindful backend..."
           curl -s -S --max-time 45 https://mindful-backend-ysue.onrender.com/api/health || echo "Backend ping completed"
+

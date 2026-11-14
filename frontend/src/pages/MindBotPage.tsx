@@ -5,6 +5,7 @@ import {
   Shield, Sparkles, Loader2, X, ArrowRight, CheckCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import {
   chatService,
   type ChatMessageDto,
@@ -19,7 +20,7 @@ const renderContent = (text: string) => {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, i) =>
     part.startsWith('**') && part.endsWith('**')
-      ? <strong key={i} className="font-bold">{part.slice(2, -2)}</strong>
+      ? <strong key={i} className="font-semibold text-inherit">{part.slice(2, -2)}</strong>
       : <span key={i}>{part}</span>
   );
 };
@@ -29,30 +30,31 @@ const MessageBubble = ({ msg }: { msg: ChatMessageDto }) => {
   return (
     <div className={`flex gap-3 ${isBot ? 'justify-start' : 'justify-end'} mb-4`}>
       {isBot && (
-        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
-          <Brain size={16} className="text-white" />
+        <div className="w-8 h-8 rounded-xl bg-[#2E5A44]/15 dark:bg-[#528D6D]/20 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center flex-shrink-0 mt-0.5 border border-[#2E5A44]/20">
+          <Brain size={16} />
         </div>
       )}
-      <div className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
+      <div className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
         isBot
-          ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-100 dark:border-slate-700/50 rounded-tl-sm'
-          : 'bg-gradient-to-br from-teal-500 to-emerald-500 text-white rounded-tr-sm'
+          ? 'bg-white dark:bg-[#18201D] text-slate-800 dark:text-[#EDEDE8] border border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] shadow-xs rounded-tl-sm'
+          : 'bg-[#2E5A44] dark:bg-[#234534] text-white shadow-xs rounded-tr-sm'
       }`}>
         {msg.content.split('\n').map((line, i) => (
           <p key={i} className={i > 0 ? 'mt-1.5' : ''}>{renderContent(line)}</p>
         ))}
         {msg.severityFlag === 'SEVERE' && (
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-red-200 bg-red-500/20 rounded-lg px-2 py-1 font-medium">
-            <AlertTriangle size={11} /> Crisis indicator detected
+          <div className="mt-2.5 flex items-center gap-1.5 text-xs text-[#B35638] bg-[#B35638]/10 dark:bg-[#B35638]/20 rounded-lg px-2.5 py-1 font-medium border border-[#B35638]/20">
+            <AlertTriangle size={12} className="flex-shrink-0" />
+            <span>Crisis indicator detected &mdash; please reach out for immediate support</span>
           </div>
         )}
         {!isBot && msg.moodDetected && msg.moodDetected !== 'NEUTRAL' && (
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-white/90 bg-white/15 backdrop-blur-xs rounded-md px-2 py-0.5 w-fit">
-            <span>Mood detected: <strong>{msg.moodDetected.toLowerCase()}</strong></span>
+            <span>Detected mood: <strong>{msg.moodDetected.toLowerCase()}</strong></span>
           </div>
         )}
         {msg.createdAt && (
-          <p className={`text-[10px] mt-1.5 ${isBot ? 'text-slate-400 dark:text-slate-500' : 'text-white/60'}`}>
+          <p className={`text-[10px] mt-1.5 ${isBot ? 'text-slate-400 dark:text-[#7A8A82]' : 'text-white/60'}`}>
             {new Date(msg.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
           </p>
         )}
@@ -69,51 +71,57 @@ const SessionPicker = ({ onStart, rateLimitInfo }: {
   <div className="flex flex-col items-center justify-center h-full text-center px-6 py-12 space-y-8">
     {/* Welcome */}
     <div className="space-y-3">
-      <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center mx-auto shadow-xl shadow-teal-500/30">
-        <Brain size={36} className="text-white" />
+      <div className="w-16 h-16 rounded-2xl bg-[#2E5A44]/10 dark:bg-[#528D6D]/15 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center mx-auto border border-[#2E5A44]/20">
+        <Brain size={32} />
       </div>
-      <h1 className="text-3xl font-black text-slate-800 dark:text-white">Hey there 💚</h1>
-      <p className="text-slate-500 dark:text-slate-400 max-w-md text-base leading-relaxed">
-        I'm <strong className="text-teal-600 dark:text-teal-400">MindBot</strong> — your private, AI-powered wellness companion.
+      <h1 className="text-3xl font-serif font-bold text-slate-800 dark:text-[#EDEDE8]">
+        Welcome to MindBot
+      </h1>
+      <p className="text-slate-500 dark:text-[#94A39A] max-w-md text-sm leading-relaxed">
+        Your private, compassionate space to reflect, decompress, or take a structured wellness assessment.
       </p>
     </div>
 
     {/* Privacy badge */}
-    <div className="flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-700/40 text-sm text-teal-700 dark:text-teal-300 font-medium max-w-sm">
-      <Shield size={16} className="flex-shrink-0" />
-      <span>Your chats are <strong>completely private</strong> and never disclosed anywhere. This is your safe space. Share as you feel.</span>
+    <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[#2E5A44]/8 dark:bg-[#528D6D]/10 border border-[#2E5A44]/20 text-xs text-[#2E5A44] dark:text-[#528D6D] font-medium max-w-md">
+      <Shield size={15} className="flex-shrink-0" />
+      <span>Every conversation is strictly private and confidential. You are completely safe here.</span>
     </div>
 
     {/* Session choice */}
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-lg">
-      <button onClick={() => onStart('ASSESSMENT')}
-        className="group flex flex-col items-start gap-3 p-5 rounded-2xl bg-white dark:bg-slate-800 border-2 border-teal-200 dark:border-teal-700/50 hover:border-teal-500 dark:hover:border-teal-500 hover:shadow-lg hover:shadow-teal-500/10 transition-all text-left">
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-sm group-hover:shadow-md transition-all">
-          <FileText size={22} className="text-white" />
+      <button
+        onClick={() => onStart('ASSESSMENT')}
+        className="group flex flex-col items-start gap-3 p-5 rounded-2xl bg-white dark:bg-[#18201D] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] hover:border-[#2E5A44] dark:hover:border-[#528D6D] hover:shadow-sm transition-all text-left min-h-[140px]"
+      >
+        <div className="w-10 h-10 rounded-xl bg-[#2E5A44]/10 dark:bg-[#528D6D]/15 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center">
+          <FileText size={20} />
         </div>
         <div>
-          <p className="font-bold text-slate-800 dark:text-white">Full Assessment</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-            Guided questions → personalised mental health report with recommendations
+          <p className="font-semibold text-slate-800 dark:text-[#EDEDE8] text-sm">Full Assessment</p>
+          <p className="text-xs text-slate-500 dark:text-[#94A39A] mt-1 leading-relaxed">
+            Guided emotional check-in &rarr; generates a personalized wellness report with actionable exercises.
           </p>
         </div>
-        <div className="flex items-center gap-1.5 text-xs text-teal-600 dark:text-teal-400 font-semibold mt-auto">
-          <Sparkles size={12} /> Generates a report
+        <div className="flex items-center gap-1.5 text-xs text-[#2E5A44] dark:text-[#528D6D] font-semibold mt-auto">
+          <Sparkles size={12} /> Generates report
         </div>
       </button>
 
-      <button onClick={() => onStart('CASUAL')}
-        className="group flex flex-col items-start gap-3 p-5 rounded-2xl bg-white dark:bg-slate-800 border-2 border-violet-200 dark:border-violet-700/50 hover:border-violet-500 dark:hover:border-violet-500 hover:shadow-lg hover:shadow-violet-500/10 transition-all text-left">
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-400 to-purple-500 flex items-center justify-center shadow-sm group-hover:shadow-md transition-all">
-          <Brain size={22} className="text-white" />
+      <button
+        onClick={() => onStart('CASUAL')}
+        className="group flex flex-col items-start gap-3 p-5 rounded-2xl bg-white dark:bg-[#18201D] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] hover:border-[#2E5A44] dark:hover:border-[#528D6D] hover:shadow-sm transition-all text-left min-h-[140px]"
+      >
+        <div className="w-10 h-10 rounded-xl bg-[#B35638]/10 text-[#B35638] flex items-center justify-center">
+          <Brain size={20} />
         </div>
         <div>
-          <p className="font-bold text-slate-800 dark:text-white">Casual Chat</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-            Talk openly about stress, anxiety, mood, sleep, relationships & more
+          <p className="font-semibold text-slate-800 dark:text-[#EDEDE8] text-sm">Casual Reflection</p>
+          <p className="text-xs text-slate-500 dark:text-[#94A39A] mt-1 leading-relaxed">
+            Talk openly about day-to-day stress, feelings, exams, sleep, or whatever is on your mind.
           </p>
         </div>
-        <div className="flex items-center gap-1.5 text-xs text-violet-600 dark:text-violet-400 font-semibold mt-auto">
+        <div className="flex items-center gap-1.5 text-xs text-[#B35638] font-semibold mt-auto">
           <ArrowRight size={12} /> Open conversation
         </div>
       </button>
@@ -121,10 +129,12 @@ const SessionPicker = ({ onStart, rateLimitInfo }: {
 
     {/* Rate limit info */}
     {rateLimitInfo && (
-      <div className="flex items-center gap-6 text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-xl px-5 py-3 border border-slate-100 dark:border-slate-700/50">
-        <span>💬 Unlimited Chats</span>
-        <span>📋 Unlimited Reports</span>
-        <span className="text-teal-600 dark:text-teal-400 font-semibold">Premium Enabled</span>
+      <div className="flex items-center gap-6 text-xs text-slate-500 dark:text-[#94A39A] bg-[#F4F2EC] dark:bg-[#141C19] rounded-xl px-4 py-2.5 border border-[rgba(0,0,0,0.05)] dark:border-[rgba(255,255,255,0.05)]">
+        <span>Unlimited chats</span>
+        <span>&middot;</span>
+        <span>Unlimited reports</span>
+        <span>&middot;</span>
+        <span className="text-[#2E5A44] dark:text-[#528D6D] font-medium">Session Active</span>
       </div>
     )}
   </div>
@@ -133,8 +143,8 @@ const SessionPicker = ({ onStart, rateLimitInfo }: {
 // ── Main MindBot Page ─────────────────────────────────────────────────────────
 const MindBotPage = () => {
   const { user } = useAuth();
+  const { showToast } = useToast();
 
-  // Only load data once we know the user is authenticated
   const isReady = !!user;
 
   const [session,  setSession]  = useState<ChatSessionDto | null>(null);
@@ -167,13 +177,12 @@ const MindBotPage = () => {
   // Auto-scroll
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
-  // Load rate limit + past reports + active session — only once Firebase auth is ready
+  // Load rate limit + past reports + active session
   useEffect(() => {
     if (!isReady) return;
     chatService.getRateLimitInfo().then(setRateLimitInfo).catch(() => {});
     chatService.getReports().then(setReports).catch(() => {});
 
-    // Check for active session to auto-resume
     setLoading(true);
     chatService.getActiveSession()
       .then(sess => {
@@ -193,12 +202,13 @@ const MindBotPage = () => {
       setSession(sess);
       setMessages(sess.messages);
     } catch (e: unknown) {
-      const msg = (e as { message?: string })?.message ?? 'Failed to start session';
+      const msg = (e as { message?: string })?.message ?? 'Failed to start mindfulness session.';
       setError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   const sendMessage = async () => {
     if (!input.trim() || !session || sending) return;
@@ -216,23 +226,22 @@ const MindBotPage = () => {
       setUploadedText('');
       setShowUpload(false);
 
-      // Update session message count
       setSession(prev => prev ? { ...prev, messageCount: prev.messageCount + 1 } : prev);
 
-      // Check if session ended (SEVERE or assessment complete)
       if (botMsg.severityFlag === 'SEVERE' || botMsg.content.includes('generating your personalised report') || botMsg.content.includes('Generate Report')) {
         setSession(prev => prev ? { ...prev, isActive: false } : prev);
       }
     } catch (e: unknown) {
-      const msg = (e as { message?: string })?.message ?? 'Failed to send message';
+      const msg = (e as { message?: string })?.message ?? 'Failed to send message.';
       if (msg.includes('limit')) {
         setMessages(prev => [...prev, {
           role: 'BOT',
-          content: `⏳ ${msg}\n\nUpgrade to Premium for 50 messages/day and 2 reports/day.`,
+          content: `⏳ ${msg}\n\nPlease take a brief rest or return in a few moments.`,
           createdAt: new Date().toISOString(),
         }]);
       } else {
         setError(msg);
+        showToast(msg, 'error');
       }
     } finally {
       setSending(false);
@@ -244,7 +253,7 @@ const MindBotPage = () => {
   };
 
   const handleGenerateReport = async () => {
-    if (!session) return;
+    if (!session || generatingReport) return;
     setGeneratingReport(true);
     try {
       const r = await chatService.generateReport(session.id);
@@ -252,9 +261,11 @@ const MindBotPage = () => {
       setReports(prev => [r, ...prev.filter(x => x.id !== r.id)]);
       setSession(prev => prev ? { ...prev, reportGenerated: true, isActive: false } : null);
       setShowReport(true);
+      showToast('Wellness report generated successfully.', 'success');
     } catch (e: unknown) {
-      const msg = (e as { message?: string })?.message ?? 'Failed to generate report';
+      const msg = (e as { message?: string })?.message ?? 'Failed to generate report.';
       setError(msg);
+      showToast(msg, 'error');
     } finally {
       setGeneratingReport(false);
     }
@@ -266,114 +277,120 @@ const MindBotPage = () => {
       const r = await chatService.getReport(id);
       setReport(r);
       setShowReport(true);
-    } catch { setError('Failed to load report'); }
+    } catch {
+      setError('Failed to load report');
+      showToast('Could not load the requested report.', 'error');
+    }
   };
 
   const handleDownloadReport = () => {
     if (!report) return;
 
-    // Direct file download of a beautifully styled HTML report
+    // Direct file download of a bespoke, editorial styled HTML report
     const htmlContent = `
       <!DOCTYPE html>
-      <html>
+      <html lang="en">
       <head>
         <meta charset="utf-8">
-        <title>${report.title}</title>
+        <title>${report.title} — Mindful</title>
         <style>
+          @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
           body { 
-            font-family: 'Times New Roman', Times, Georgia, serif; 
-            color: #1e293b; 
-            padding: 40px 24px; 
-            max-width: 800px; 
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            color: #18201D; 
+            padding: 48px 24px; 
+            max-width: 780px; 
             margin: 0 auto; 
             line-height: 1.6;
-            background-color: #f8fafc;
+            background-color: #FBFBF9;
           }
           .card {
             background: #ffffff;
-            padding: 40px;
-            border-radius: 24px;
-            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
-            border: 1px solid #e2e8f0;
+            padding: 44px;
+            border-radius: 20px;
+            box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.04);
+            border: 1px solid rgba(0, 0, 0, 0.08);
             position: relative;
             overflow: hidden;
           }
           h1 { 
-            color: #0f766e; 
-            font-size: 28px;
+            font-family: 'Playfair Display', Georgia, serif;
+            color: #111614; 
+            font-size: 30px;
             margin-top: 0;
             margin-bottom: 8px;
-            font-weight: 800;
+            font-weight: 700;
           } 
           p.meta {
-            color: #64748b;
-            font-size: 14px;
+            color: #586860;
+            font-size: 13px;
             margin-bottom: 24px;
           }
           h2 { 
-            color: #0f766e; 
-            font-size: 16px; 
-            font-weight: 700;
+            color: #2E5A44; 
+            font-size: 14px; 
+            font-weight: 600;
             text-transform: uppercase;
-            letter-spacing: 0.05em;
+            letter-spacing: 0.06em;
             margin-top: 32px;
-            margin-bottom: 16px;
-            border-bottom: 2px solid #f1f5f9;
+            margin-bottom: 14px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.08);
             padding-bottom: 8px;
           }
           .badge { 
-            background: #f0fdf4; 
-            border: 1px solid #bbf7d0; 
-            color: #16a34a; 
+            background: #EBF4F0; 
+            border: 1px solid #528D6D; 
+            color: #2E5A44; 
             padding: 6px 14px; 
             border-radius: 99px; 
-            font-size: 13px; 
+            font-size: 12px; 
             font-weight: 600; 
             display: inline-block;
             margin-bottom: 20px;
           }
           .badge.moderate {
-            background: #fef3c7;
-            border-color: #fde68a;
-            color: #d97706;
+            background: #FDF6E2;
+            border-color: #E2B84D;
+            color: #8C6D1F;
           }
           .badge.high, .badge.severe {
-            background: #fee2e2;
-            border-color: #fca5a5;
-            color: #dc2626;
+            background: #FDF0EC;
+            border-color: #E6A290;
+            color: #B35638;
           }
           ul { 
             padding-left: 20px; 
             margin: 0;
           } 
           li { 
-            margin: 10px 0; 
+            margin: 8px 0; 
             font-size: 14px; 
-            color: #334155;
+            color: #2D3934;
           }
           .conclusion-text {
-            font-size: 15px;
-            color: #334155;
-            background: #f8fafc;
+            font-size: 14px;
+            color: #2D3934;
+            background: #F8F7F4;
             padding: 20px;
-            border-radius: 16px;
-            border-left: 4px solid #0f766e;
-            margin-top: 16px;
+            border-radius: 14px;
+            border-left: 4px solid #2E5A44;
+            margin-top: 14px;
+            line-height: 1.65;
           }
           .disclaimer { 
             font-size: 11px; 
-            color: #94a3b8; 
-            margin-top: 40px; 
-            border-top: 1px solid #e2e8f0; 
+            color: #7A8A82; 
+            margin-top: 36px; 
+            border-top: 1px solid rgba(0, 0, 0, 0.08); 
             padding-top: 20px; 
-            line-height: 1.5;
+            line-height: 1.6;
           }
           .watermark { 
             position: absolute; 
-            opacity: 0.03; 
-            font-size: 120px; 
+            opacity: 0.025; 
+            font-size: 110px; 
             font-weight: 900; 
-            color: #0f766e; 
+            color: #2E5A44; 
             transform: rotate(-30deg); 
             top: 40%; 
             left: 20%; 
@@ -381,17 +398,14 @@ const MindBotPage = () => {
             user-select: none;
           }
           .alert-suggested {
-            background: #fff5f5;
-            border: 1px solid #fed7d7;
-            color: #c53030;
+            background: #FDF0EC;
+            border: 1px solid #E6A290;
+            color: #B35638;
             padding: 16px;
-            border-radius: 16px;
-            font-weight: 600;
+            border-radius: 14px;
+            font-weight: 500;
             margin-top: 24px;
-            font-size: 14px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
+            font-size: 13px;
           }
           @media print {
             body { background-color: #ffffff; padding: 0; }
@@ -403,7 +417,7 @@ const MindBotPage = () => {
         <div class="card">
           <div class="watermark">MINDFUL</div>
           <h1>${report.title}</h1>
-          <p class="meta">Patient: ${user?.firstName ?? 'User'} ${user?.lastName ?? ''} &middot; Date: ${new Date(report.createdAt).toLocaleString()}</p>
+          <p class="meta">Patient: ${user?.firstName ?? 'Student'} ${user?.lastName ?? ''} &middot; Date: ${new Date(report.createdAt).toLocaleString()}</p>
           
           <div class="badge ${report.mentalStateLevel.toLowerCase()}">
             Mental State Level: ${report.mentalStateLevel} &middot; Wellness Score: ${report.wellnessScore}/100
@@ -431,12 +445,12 @@ const MindBotPage = () => {
           
           ${report.counsellorReferralSuggested ? `
             <div class="alert-suggested">
-              ⚠️ Counsellor consultation strongly recommended. Please visit the dashboard to book a session.
+              <strong>Notice:</strong> Counsellor consultation recommended. Please visit the student dashboard to schedule an appointment.
             </div>
           ` : ''}
           
           <div class="disclaimer">
-            <strong>Disclaimer:</strong> This is an AI-generated wellness assessment report for personal educational and guidance reference purposes only. It does not constitute a clinical medical diagnosis or psychiatric prescription. If you are experiencing distress, please consult a licensed mental health professional or counselor.
+            <strong>Disclaimer:</strong> This is an AI-generated wellness assessment report for personal educational and guidance reference only. It does not constitute a clinical medical diagnosis or psychiatric prescription. If you are experiencing distress, please consult a licensed mental health professional or counselor.
           </div>
         </div>
       </body>
@@ -452,13 +466,17 @@ const MindBotPage = () => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    showToast('Report downloaded.', 'info');
   };
 
   // Voice input
   const toggleRecording = () => {
     const SR = (window as typeof window & { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any }).SpeechRecognition
       || (window as typeof window & { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
-    if (!SR) { setError('Voice input not supported in this browser.'); return; }
+    if (!SR) {
+      showToast('Voice input is not supported in this browser.', 'warning');
+      return;
+    }
 
     if (recording) {
       recognitionRef.current?.stop();
@@ -486,6 +504,7 @@ const MindBotPage = () => {
     reader.onload = ev => {
       setUploadedText(ev.target?.result as string ?? '');
       setShowUpload(false);
+      showToast('Document attached to session.', 'info');
     };
     reader.readAsText(file);
   };
@@ -504,21 +523,20 @@ const MindBotPage = () => {
     chatService.getReports().then(setReports).catch(() => {});
   };
 
-  // Can generate report?
   const sessionEnded = session && !session.isActive;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-80px)] max-w-4xl mx-auto">
+    <div className="flex flex-col h-[calc(100vh-85px)] max-w-4xl mx-auto">
 
       {/* ── Page header ── */}
       <div className="flex items-center justify-between mb-4 flex-shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-sm">
-            <Brain size={20} className="text-white" />
+          <div className="w-10 h-10 rounded-xl bg-[#2E5A44]/10 dark:bg-[#528D6D]/15 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center border border-[#2E5A44]/20">
+            <Brain size={20} />
           </div>
           <div>
-            <h1 className="text-xl font-black text-slate-800 dark:text-white">MindBot</h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">AI Wellness Companion · Private & Confidential</p>
+            <h1 className="text-xl font-serif font-bold text-slate-800 dark:text-[#EDEDE8]">MindBot</h1>
+            <p className="text-xs text-slate-500 dark:text-[#94A39A]">AI Wellness Companion &middot; Private & Confidential</p>
           </div>
         </div>
 
@@ -529,8 +547,9 @@ const MindBotPage = () => {
               <select
                 value={selectedReport}
                 onChange={e => { setSelectedReport(e.target.value); handleLoadReport(e.target.value); }}
-                className="appearance-none pl-3 pr-8 py-2 text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer">
-                <option value="">📋 Past Reports</option>
+                className="appearance-none pl-3 pr-8 py-2 text-xs font-medium bg-white dark:bg-[#18201D] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-xl text-slate-700 dark:text-[#EDEDE8] focus:outline-none focus:border-[#2E5A44] cursor-pointer min-h-[36px]"
+              >
+                <option value="">Past Reports ({reports.length})</option>
                 {reports.map(r => (
                   <option key={r.id} value={r.id}>{r.title} — {new Date(r.createdAt).toLocaleDateString()}</option>
                 ))}
@@ -540,38 +559,47 @@ const MindBotPage = () => {
           )}
 
           {session && session.isActive && messages.length >= 3 && (
-            <button onClick={handleGenerateReport} disabled={generatingReport}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 transition-all shadow-sm">
+            <button
+              onClick={handleGenerateReport}
+              disabled={generatingReport}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-[#2E5A44] hover:bg-[#234534] dark:bg-[#528D6D] dark:hover:bg-[#43755A] transition-colors shadow-xs disabled:opacity-60 min-h-[36px]"
+            >
               {generatingReport ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-              Generate Report
+              <span>{generatingReport ? 'Generating…' : 'Generate Report'}</span>
             </button>
           )}
 
           {session && (
-            <button onClick={endAndNew}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border border-slate-200 dark:border-slate-700">
-              <RefreshCw size={13} /> New Chat
+            <button
+              onClick={endAndNew}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-[#94A39A] hover:bg-black/5 dark:hover:bg-white/5 transition-colors border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] min-h-[36px]"
+            >
+              <RefreshCw size={13} />
+              <span>New Chat</span>
             </button>
           )}
         </div>
       </div>
 
       {error && (
-        <div className="mb-3 flex items-center gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700/50 text-red-700 dark:text-red-300 text-sm flex-shrink-0">
-          <AlertTriangle size={15} />
-          {error}
-          <button onClick={() => setError('')} className="ml-auto"><X size={14} /></button>
+        <div className="mb-3 flex items-center gap-2 p-3 rounded-xl bg-[#B35638]/10 border border-[#B35638]/20 text-[#B35638] text-xs flex-shrink-0">
+          <AlertTriangle size={14} />
+          <span className="flex-1">{error}</span>
+          <button onClick={() => setError('')} className="p-1 hover:opacity-80"><X size={13} /></button>
         </div>
       )}
 
       {/* ── Report view overlay ── */}
       {showReport && report && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl">
-            <div className="flex items-center justify-between mb-3 px-1">
-              <p className="text-xs text-white/80 font-semibold">Mental Health Report</p>
-              <button onClick={() => setShowReport(false)}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors">
+            <div className="flex items-center justify-between mb-2 px-1">
+              <p className="text-xs text-white/80 font-medium">Mental Health Report Preview</p>
+              <button
+                onClick={() => setShowReport(false)}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+                aria-label="Close report"
+              >
                 <X size={16} />
               </button>
             </div>
@@ -585,11 +613,12 @@ const MindBotPage = () => {
       )}
 
       {/* ── Chat area ── */}
-      <div className="flex-1 bg-white/60 dark:bg-slate-900/60 backdrop-blur rounded-3xl border border-white/80 dark:border-slate-700/50 shadow-lg overflow-hidden flex flex-col">
+      <div className="flex-1 bg-white/70 dark:bg-[#18201D]/70 backdrop-blur-sm rounded-3xl border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] shadow-xs overflow-hidden flex flex-col">
 
         {loading ? (
-          <div className="flex-1 flex items-center justify-center">
-            <Loader2 size={28} className="animate-spin text-teal-500" />
+          <div className="flex-1 flex flex-col items-center justify-center gap-3">
+            <Loader2 size={24} className="animate-spin text-[#2E5A44] dark:text-[#528D6D]" />
+            <p className="text-xs text-slate-400 dark:text-[#7A8A82]">Preparing your safe space…</p>
           </div>
         ) : !session ? (
           <div className="flex-1 overflow-y-auto">
@@ -603,12 +632,16 @@ const MindBotPage = () => {
 
               {sending && (
                 <div className="flex gap-3 mb-4">
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <Brain size={16} className="text-white" />
+                  <div className="w-8 h-8 rounded-xl bg-[#2E5A44]/15 dark:bg-[#528D6D]/20 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center flex-shrink-0">
+                    <Brain size={16} />
                   </div>
-                  <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700/50 rounded-2xl rounded-tl-sm px-4 py-3 flex gap-1.5 items-center shadow-sm">
-                    {[0,1,2].map(i => (
-                      <span key={i} className="w-2 h-2 rounded-full bg-teal-500 animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />
+                  <div className="bg-white dark:bg-[#18201D] border border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] rounded-2xl rounded-tl-sm px-4 py-3 flex gap-1.5 items-center shadow-xs">
+                    {[0, 1, 2].map(i => (
+                      <span
+                        key={i}
+                        className="w-2 h-2 rounded-full bg-[#2E5A44] dark:bg-[#528D6D] animate-bounce"
+                        style={{ animationDelay: `${i * 0.15}s` }}
+                      />
                     ))}
                   </div>
                 </div>
@@ -618,30 +651,37 @@ const MindBotPage = () => {
               {sessionEnded && !session.reportGenerated && session.sessionType === 'ASSESSMENT' && (
                 <div className="flex flex-col items-center gap-3 py-6">
                   <div className="text-center">
-                    <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">Assessment complete 🌱</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-500 mt-1">Your report is ready to generate.</p>
+                    <p className="text-sm font-semibold text-slate-700 dark:text-[#EDEDE8]">Assessment check-in complete</p>
+                    <p className="text-xs text-slate-500 dark:text-[#94A39A] mt-1">Your personalized report is ready to generate.</p>
                   </div>
-                  <button onClick={handleGenerateReport} disabled={generatingReport}
-                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-teal-500 to-emerald-500 text-white rounded-2xl font-bold shadow-lg shadow-teal-500/20 hover:from-teal-600 hover:to-emerald-600 transition-all disabled:opacity-60">
-                    {generatingReport ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                    {generatingReport ? 'Generating…' : 'Generate My Report'}
+                  <button
+                    onClick={handleGenerateReport}
+                    disabled={generatingReport}
+                    className="flex items-center gap-2 px-5 py-2.5 bg-[#2E5A44] hover:bg-[#234534] dark:bg-[#528D6D] dark:hover:bg-[#43755A] text-white rounded-xl text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 min-h-[44px]"
+                  >
+                    {generatingReport ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+                    <span>{generatingReport ? 'Generating report…' : 'Generate My Wellness Report'}</span>
                   </button>
                 </div>
               )}
 
               {sessionEnded && session.reportGenerated && (
                 <div className="flex flex-col items-center gap-3 py-4">
-                  <div className="flex items-center gap-2 text-sm text-teal-600 dark:text-teal-400 font-semibold">
-                    <CheckCircle size={16} /> Report generated and saved
+                  <div className="flex items-center gap-2 text-xs text-[#2E5A44] dark:text-[#528D6D] font-medium">
+                    <CheckCircle size={15} /> Report generated and securely stored
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={() => { setShowReport(true); }}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-teal-500 hover:bg-teal-600 text-white rounded-xl text-xs font-bold transition-colors">
+                    <button
+                      onClick={() => setShowReport(true)}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-[#2E5A44] hover:bg-[#234534] text-white rounded-xl text-xs font-semibold transition-colors min-h-[40px]"
+                    >
                       <FileText size={14} /> View Report
                     </button>
-                    <button onClick={handleDownloadReport}
-                      className="flex items-center gap-1.5 px-4 py-2 border border-teal-200 dark:border-teal-700/50 text-teal-700 dark:text-teal-300 rounded-xl text-xs font-bold hover:bg-teal-50 dark:hover:bg-teal-900/20 transition-colors">
-                      <Download size={14} /> Download PDF
+                    <button
+                      onClick={handleDownloadReport}
+                      className="flex items-center gap-1.5 px-4 py-2 border border-[rgba(0,0,0,0.1)] dark:border-[rgba(255,255,255,0.1)] text-slate-700 dark:text-[#EDEDE8] rounded-xl text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition-colors min-h-[40px]"
+                    >
+                      <Download size={14} /> Download HTML
                     </button>
                   </div>
                 </div>
@@ -652,17 +692,19 @@ const MindBotPage = () => {
 
             {/* ── Input area ── */}
             {session.isActive && (
-              <div className="flex-shrink-0 p-3 border-t border-slate-100 dark:border-slate-700/50 space-y-2">
+              <div className="flex-shrink-0 p-3 border-t border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] space-y-2">
                 {/* Upload panel */}
                 {showUpload && (
-                  <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3 border border-slate-200 dark:border-slate-700/50 text-sm">
+                  <div className="bg-[#F8F7F4] dark:bg-[#141C19] rounded-xl p-3 border border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] text-xs">
                     <div className="flex items-center justify-between mb-2">
-                      <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">Attach previous report</p>
-                      <button onClick={() => setShowUpload(false)}><X size={14} className="text-slate-400" /></button>
+                      <p className="font-semibold text-slate-700 dark:text-[#EDEDE8]">Attach reference or past report</p>
+                      <button onClick={() => setShowUpload(false)} aria-label="Close attachment"><X size={14} className="text-slate-400" /></button>
                     </div>
                     <div className="flex flex-wrap gap-2 items-center">
-                      <button onClick={() => fileInputRef.current?.click()}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition-colors">
+                      <button
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#18201D] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-lg text-xs font-medium text-slate-700 dark:text-[#EDEDE8] hover:bg-black/5 dark:hover:bg-white/5 transition-colors min-h-[36px]"
+                      >
                         <Paperclip size={12} /> Upload File
                       </button>
                       <input ref={fileInputRef} type="file" accept=".txt,.pdf,.docx" className="hidden" onChange={handleFileUpload} />
@@ -684,12 +726,12 @@ const MindBotPage = () => {
                                 `Meditations:\n${r.recommendedMeditations.map(m => ` - ${m}`).join('\n')}\n` +
                                 `Conclusion: ${r.conclusion}`;
                               setUploadedText(formatted);
-                              e.target.value = ''; // Reset select
+                              e.target.value = '';
                             }
                           }}
-                          className="px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer max-w-[200px]"
+                          className="px-3 py-1.5 bg-white dark:bg-[#18201D] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-lg text-xs text-slate-700 dark:text-[#EDEDE8] focus:outline-none focus:border-[#2E5A44] cursor-pointer max-w-[200px] min-h-[36px]"
                         >
-                          <option value="">📋 Select Past Report</option>
+                          <option value="">Select Past Report</option>
                           {reports.map(r => (
                             <option key={r.id} value={r.id}>{r.title} ({new Date(r.createdAt).toLocaleDateString()})</option>
                           ))}
@@ -697,49 +739,65 @@ const MindBotPage = () => {
                       )}
                     </div>
                     {uploadedText && (
-                      <p className="text-xs text-teal-600 dark:text-teal-400 mt-2 font-medium flex items-center gap-1">
-                        <CheckCircle size={11} /> Report loaded ({uploadedText.length} chars)
+                      <p className="text-xs text-[#2E5A44] dark:text-[#528D6D] mt-2 font-medium flex items-center gap-1">
+                        <CheckCircle size={11} /> Text loaded ({uploadedText.length} characters)
                       </p>
                     )}
                     <textarea
                       value={uploadedText}
                       onChange={e => setUploadedText(e.target.value)}
-                      placeholder="Or paste your previous report text here…"
+                      placeholder="Or paste context/notes here…"
                       rows={3}
-                      className="w-full mt-2 bg-white dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-xs text-slate-700 dark:text-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
+                      className="w-full mt-2 bg-white dark:bg-[#18201D] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-[#EDEDE8] placeholder:text-slate-400 focus:outline-none focus:border-[#2E5A44] resize-none"
                     />
                   </div>
                 )}
 
-
-
                 {/* Text input row */}
                 <div className="flex items-end gap-2">
-                  <button onClick={() => setShowUpload(!showUpload)}
-                    className={`p-2.5 rounded-xl transition-colors flex-shrink-0 ${uploadedText ? 'bg-teal-100 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400'}`}
-                    title="Attach previous report">
-                    <Paperclip size={17} />
+                  <button
+                    onClick={() => setShowUpload(!showUpload)}
+                    className={`p-2.5 rounded-xl transition-colors flex-shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center ${
+                      uploadedText
+                        ? 'bg-[#2E5A44]/15 text-[#2E5A44] dark:text-[#528D6D]'
+                        : 'hover:bg-black/5 dark:hover:bg-white/5 text-slate-400'
+                    }`}
+                    title="Attach reference"
+                    aria-label="Attach reference"
+                  >
+                    <Paperclip size={18} />
                   </button>
 
                   <textarea
                     value={input}
                     onChange={e => setInput(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder="Type your message… (Enter to send)"
+                    placeholder="Reflect here… (Press Enter to send)"
                     rows={1}
-                    className="flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-2.5 text-sm text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none transition-all"
+                    className="flex-1 bg-[#F8F7F4] dark:bg-[#141C19] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-2xl px-4 py-2.5 text-sm text-slate-800 dark:text-[#EDEDE8] placeholder:text-slate-400 focus:outline-none focus:border-[#2E5A44] dark:focus:border-[#528D6D] resize-none transition-all"
                     style={{ maxHeight: '120px' }}
                   />
 
-                  <button onClick={toggleRecording}
-                    className={`p-2.5 rounded-xl transition-colors flex-shrink-0 ${recording ? 'bg-red-100 dark:bg-red-900/40 text-red-500 pulse-ring' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400'}`}
-                    title={recording ? 'Stop recording' : 'Voice input'}>
-                    {recording ? <MicOff size={17} /> : <Mic size={17} />}
+                  <button
+                    onClick={toggleRecording}
+                    className={`p-2.5 rounded-xl transition-colors flex-shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center ${
+                      recording
+                        ? 'bg-[#B35638]/20 text-[#B35638] animate-pulse'
+                        : 'hover:bg-black/5 dark:hover:bg-white/5 text-slate-400'
+                    }`}
+                    title={recording ? 'Stop recording' : 'Voice input'}
+                    aria-label={recording ? 'Stop recording' : 'Voice input'}
+                  >
+                    {recording ? <MicOff size={18} /> : <Mic size={18} />}
                   </button>
 
-                  <button onClick={sendMessage} disabled={!input.trim() || sending}
-                    className="p-2.5 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white shadow-md shadow-teal-500/20 transition-all disabled:opacity-40 flex-shrink-0">
-                    {sending ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
+                  <button
+                    onClick={sendMessage}
+                    disabled={!input.trim() || sending}
+                    className="p-2.5 rounded-xl bg-[#2E5A44] hover:bg-[#234534] dark:bg-[#528D6D] dark:hover:bg-[#43755A] text-white shadow-xs transition-colors disabled:opacity-40 flex-shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center"
+                    aria-label="Send message"
+                  >
+                    {sending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                   </button>
                 </div>
               </div>

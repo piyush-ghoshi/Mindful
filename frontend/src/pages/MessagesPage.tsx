@@ -2,8 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   MessageSquare, Send, ArrowLeft, Loader2, Search,
-  Trash2, Smile, Check, CheckCheck, MoreVertical, X,
-  Phone, Video, Circle,
+  Trash2, Smile, Check, CheckCheck, X,
 } from 'lucide-react';
 import { messagingService, type ConversationDto, type MessageDto } from '../services/messagingService';
 import { apiClient } from '../services/api';
@@ -38,19 +37,19 @@ const getDateGroup = (iso: string) => {
 const initials = (name: string) =>
   name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
-const QUICK_EMOJIS = ['😊', '👍', '❤️', '😂', '🙏'];
+const QUICK_EMOJIS = ['🌿', '🙏', '👍', '🤍', '✨'];
 
 // ── Avatar ────────────────────────────────────────────────────────────────────
 const Avatar = ({ name, size = 'md', online = false }: { name: string; size?: 'sm' | 'md' | 'lg'; online?: boolean }) => {
-  const sz = size === 'sm' ? 'w-8 h-8 text-xs' : size === 'lg' ? 'w-12 h-12 text-base' : 'w-10 h-10 text-sm';
+  const sz = size === 'sm' ? 'w-7 h-7 text-[10px]' : size === 'lg' ? 'w-11 h-11 text-sm' : 'w-9 h-9 text-xs';
   const dot = size === 'sm' ? 'w-2 h-2' : 'w-2.5 h-2.5';
   return (
     <div className="relative flex-shrink-0">
-      <div className={`${sz} rounded-full bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center font-bold text-white shadow-sm`}>
+      <div className={`${sz} rounded-full bg-[#2E5A44]/15 dark:bg-[#528D6D]/20 text-[#2E5A44] dark:text-[#528D6D] border border-[#2E5A44]/20 flex items-center justify-center font-bold shadow-xs`}>
         {initials(name)}
       </div>
       {online && (
-        <span className={`${dot} bg-green-400 border-2 border-white dark:border-slate-800 rounded-full absolute bottom-0 right-0`} />
+        <span className={`${dot} bg-[#528D6D] border-2 border-white dark:border-[#18201D] rounded-full absolute bottom-0 right-0`} />
       )}
     </div>
   );
@@ -73,15 +72,12 @@ const MessagesPage = () => {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Auto-scroll
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
-  // Load conversations + auto-inject booked counsellor
   const loadConversations = useCallback(async () => {
     if (!authReady) return;
     setLoadingConvs(true);
@@ -92,8 +88,6 @@ const MessagesPage = () => {
       ]);
 
       let merged = [...convs];
-
-      // For each confirmed/scheduled appointment, inject counsellor into conv list if not already there
       const existingIds = new Set(convs.map(c => c.otherUserId));
       for (const appt of appointments) {
         const counsellorId = (appt as any).counsellorId;
@@ -105,7 +99,7 @@ const MessagesPage = () => {
               otherUserId: counsellorId,
               otherUserName: counsellorName,
               otherUserRole: 'COUNSELLOR',
-              lastMessagePreview: `📅 Appointment: ${new Date(appt.scheduledStartTime).toLocaleDateString()}`,
+              lastMessagePreview: `Appointment: ${new Date(appt.scheduledStartTime).toLocaleDateString()}`,
               lastMessageAt: appt.scheduledStartTime,
               unreadCount: 0,
             },
@@ -117,7 +111,6 @@ const MessagesPage = () => {
 
       setConversations(merged);
 
-      // Auto-select from URL param
       if (targetUserId) {
         const existing = merged.find(c => c.otherUserId === targetUserId);
         if (existing) {
@@ -137,7 +130,7 @@ const MessagesPage = () => {
             setConversations(prev => [tempConv, ...prev.filter(c => c.otherUserId !== targetUserId)]);
             setActiveConv(tempConv);
           } catch {
-            setError('Could not start conversation with requested user.');
+            setError('Could not connect with counsellor.');
           }
         }
       }
@@ -150,7 +143,6 @@ const MessagesPage = () => {
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
 
-  // Load messages when active conversation changes
   useEffect(() => {
     if (!activeConv) return;
     if (activeConv.id.startsWith('temp-') || activeConv.id.startsWith('booked-')) {
@@ -164,7 +156,6 @@ const MessagesPage = () => {
       .finally(() => setLoadingMsgs(false));
   }, [activeConv]);
 
-  // Send message
   const handleSend = async () => {
     if (!newMessage.trim() || !activeConv || sending) return;
     const content = newMessage.trim();
@@ -199,9 +190,7 @@ const MessagesPage = () => {
     e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
   };
 
-  // Delete conversation (optimistic)
   const handleDeleteConversation = async (convId: string) => {
-    setDeletingId(convId);
     setShowDeleteConfirm(null);
     try {
       if (!convId.startsWith('temp-') && !convId.startsWith('booked-')) {
@@ -210,7 +199,6 @@ const MessagesPage = () => {
     } finally {
       setConversations(prev => prev.filter(c => c.id !== convId));
       if (activeConv?.id === convId) setActiveConv(null);
-      setDeletingId(null);
     }
   };
 
@@ -220,237 +208,180 @@ const MessagesPage = () => {
     textareaRef.current?.focus();
   };
 
-  // Date grouping for messages
-  const groupedMessages = () => {
-    const groups: { date: string; msgs: MessageDto[] }[] = [];
-    for (const msg of messages) {
-      const g = getDateGroup(msg.sentAt);
-      const last = groups[groups.length - 1];
-      if (last && last.date === g) last.msgs.push(msg);
-      else groups.push({ date: g, msgs: [msg] });
-    }
-    return groups;
-  };
-
-  const filtered = conversations.filter(c =>
+  const filteredConvs = conversations.filter(c =>
     c.otherUserName.toLowerCase().includes(search.toLowerCase())
   );
 
-  const isBooked = (conv: ConversationDto) => conv.id.startsWith('booked-');
+  const groupedMessages = () => {
+    const groups: { date: string; msgs: MessageDto[] }[] = [];
+    messages.forEach(msg => {
+      const date = getDateGroup(msg.sentAt);
+      const last = groups[groups.length - 1];
+      if (last && last.date === date) last.msgs.push(msg);
+      else groups.push({ date, msgs: [msg] });
+    });
+    return groups;
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-slate-800 dark:text-white flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-500 flex items-center justify-center shadow-lg shadow-sky-500/30">
-            <MessageSquare size={20} className="text-white" />
-          </div>
-          Messages
-        </h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-1 ml-1">
-          Secure messaging with your counsellor
-        </p>
-      </div>
-
+    <div className="h-[calc(100vh-85px)] flex flex-col">
       {error && (
-        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-xl p-4 text-red-700 dark:text-red-300 text-sm flex items-center justify-between">
-          {error}
-          <button onClick={() => setError('')}><X size={14} /></button>
+        <div className="mb-3 p-3 rounded-xl bg-[#B35638]/10 border border-[#B35638]/20 text-[#B35638] text-xs flex justify-between items-center">
+          <span>{error}</span>
+          <button onClick={() => setError('')} className="p-1"><X size={13} /></button>
         </div>
       )}
 
-      {/* Main layout */}
-      <div
-        className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl border border-white/50 dark:border-slate-700/50 shadow-2xl shadow-slate-200/50 dark:shadow-black/30 overflow-hidden"
-        style={{ height: '75vh', display: 'flex' }}
-      >
-        {/* ── Sidebar ── */}
-        <div className={`w-full md:w-80 border-r border-slate-100/80 dark:border-slate-700/50 flex flex-col flex-shrink-0 bg-slate-50/50 dark:bg-slate-800/30 ${activeConv ? 'hidden md:flex' : 'flex'}`}>
-          {/* Sidebar header */}
-          <div className="px-4 py-4 border-b border-slate-100/80 dark:border-slate-700/50">
-            <p className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3">Conversations</p>
+      <div className="flex-1 flex bg-white dark:bg-[#18201D] rounded-3xl border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] shadow-xs overflow-hidden">
+
+        {/* ── Left column: Conversation list ── */}
+        <div className={`w-full md:w-80 border-r border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] flex flex-col ${activeConv ? 'hidden md:flex' : 'flex'}`}>
+          {/* Header */}
+          <div className="p-4 border-b border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)]">
+            <h1 className="text-lg font-serif font-bold text-slate-800 dark:text-[#EDEDE8]">Encrypted Messages</h1>
+            <p className="text-[11px] text-slate-500 dark:text-[#94A39A] mt-0.5">Private communication with your counsellors</p>
             {/* Search */}
-            <div className="relative">
+            <div className="relative mt-3">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
+                type="text"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                placeholder="Search…"
-                className="w-full pl-8 pr-3 py-2 text-xs bg-white dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 rounded-xl text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400/50 transition-all"
+                placeholder="Search conversations…"
+                className="w-full bg-[#F8F7F4] dark:bg-[#141C19] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 dark:text-[#EDEDE8] placeholder:text-slate-400 focus:outline-none focus:border-[#2E5A44] transition-colors"
               />
             </div>
           </div>
 
-          {/* Conversation list */}
-          {loadingConvs ? (
-            <div className="flex-1 flex items-center justify-center">
-              <Loader2 size={24} className="animate-spin text-sky-500" />
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-100 to-blue-100 dark:from-sky-900/30 dark:to-blue-900/30 flex items-center justify-center mb-4">
-                <MessageSquare size={28} className="text-sky-400" />
+          {/* List */}
+          <div className="flex-1 overflow-y-auto divide-y divide-[rgba(0,0,0,0.04)] dark:divide-[rgba(255,255,255,0.04)]">
+            {loadingConvs ? (
+              <div className="flex items-center justify-center h-32">
+                <Loader2 size={20} className="animate-spin text-[#2E5A44] dark:text-[#528D6D]" />
               </div>
-              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">No conversations yet</p>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5 leading-relaxed">
-                Book an appointment to start messaging your counsellor.
-              </p>
-            </div>
-          ) : (
-            <div className="flex-1 overflow-y-auto">
-              {filtered.map(conv => (
-                <div
-                  key={conv.id}
-                  className={`group relative border-b border-slate-100/60 dark:border-slate-700/30 transition-all cursor-pointer ${
-                    activeConv?.id === conv.id
-                      ? 'bg-gradient-to-r from-sky-50 to-blue-50/50 dark:from-sky-900/20 dark:to-blue-900/10 border-l-2 border-l-sky-400'
-                      : 'hover:bg-white/80 dark:hover:bg-slate-700/30'
-                  }`}
-                  onClick={() => setActiveConv(conv)}
-                >
-                  <div className="px-4 py-3.5 flex items-center gap-3">
-                    <Avatar name={conv.otherUserName} online={!isBooked(conv)} />
+            ) : filteredConvs.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-400 dark:text-[#7A8A82]">
+                No active conversations found.
+              </div>
+            ) : (
+              filteredConvs.map(conv => {
+                const isSelected = activeConv?.id === conv.id;
+                return (
+                  <div
+                    key={conv.id}
+                    onClick={() => setActiveConv(conv)}
+                    className={`flex items-center gap-3 p-3.5 cursor-pointer transition-colors group relative ${
+                      isSelected
+                        ? 'bg-[#2E5A44]/10 dark:bg-[#528D6D]/15'
+                        : 'hover:bg-black/5 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    <Avatar name={conv.otherUserName} size="md" />
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">
-                            {conv.otherUserName}
-                          </p>
-                          {isBooked(conv) && (
-                            <span className="text-[9px] px-1.5 py-0.5 bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 rounded-full font-bold flex-shrink-0">
-                              BOOKED
-                            </span>
-                          )}
-                        </div>
+                      <div className="flex items-center justify-between mb-0.5">
+                        <p className="text-xs font-semibold text-slate-800 dark:text-[#EDEDE8] truncate">
+                          {conv.otherUserName}
+                        </p>
                         {conv.lastMessageAt && (
-                          <span className="text-[10px] text-slate-400 dark:text-slate-500 flex-shrink-0 ml-2">
+                          <span className="text-[10px] text-slate-400 dark:text-[#7A8A82]">
                             {timeAgo(conv.lastMessageAt)}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        {conv.lastMessagePreview ?? 'Tap to start a conversation'}
+                      <p className="text-[11px] text-slate-500 dark:text-[#94A39A] truncate">
+                        {conv.lastMessagePreview ?? 'Start conversation…'}
                       </p>
                     </div>
-                    {conv.unreadCount > 0 && (
-                      <span className="w-5 h-5 rounded-full bg-sky-500 text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
-                        {conv.unreadCount}
-                      </span>
-                    )}
-                  </div>
 
-                  {/* Delete button (hover) */}
-                  <button
-                    onClick={e => { e.stopPropagation(); setShowDeleteConfirm(conv.id); }}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-400 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-900/50 flex items-center justify-center transition-all"
-                    title="Delete conversation"
-                  >
-                    {deletingId === conv.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+                    <button
+                      onClick={e => { e.stopPropagation(); setShowDeleteConfirm(conv.id); }}
+                      className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-[#B35638] transition-opacity"
+                      aria-label="Delete thread"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
 
-        {/* ── Chat pane ── */}
-        <div className={`flex-1 flex flex-col ${!activeConv ? 'hidden md:flex' : 'flex'}`}>
+        {/* ── Right column: Chat area ── */}
+        <div className={`flex-1 flex flex-col bg-[#FBFBF9] dark:bg-[#111614] ${!activeConv ? 'hidden md:flex' : 'flex'}`}>
           {!activeConv ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
-              <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-sky-100 to-blue-100 dark:from-sky-900/30 dark:to-blue-900/20 flex items-center justify-center mb-5 shadow-inner">
-                <MessageSquare size={40} className="text-sky-400" />
+              <div className="w-12 h-12 rounded-2xl bg-[#2E5A44]/10 dark:bg-[#528D6D]/15 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center mb-3">
+                <MessageSquare size={22} />
               </div>
-              <p className="text-slate-600 dark:text-slate-300 font-semibold text-lg">Select a conversation</p>
-              <p className="text-slate-400 dark:text-slate-500 text-sm mt-2">
-                Choose from the left to start chatting
+              <h2 className="text-base font-serif font-bold text-slate-800 dark:text-[#EDEDE8]">Direct Messaging</h2>
+              <p className="text-xs text-slate-500 dark:text-[#94A39A] mt-1 max-w-sm">
+                Select a conversation on the left to review past messages or coordinate session details.
               </p>
             </div>
           ) : (
             <>
-              {/* Thread header */}
-              <div className="px-5 py-3.5 border-b border-slate-100/80 dark:border-slate-700/50 flex items-center gap-3 bg-white/60 dark:bg-slate-800/40 backdrop-blur-sm">
-                <button
-                  onClick={() => setActiveConv(null)}
-                  className="md:hidden p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition-colors"
-                >
-                  <ArrowLeft size={18} />
-                </button>
-                <Avatar name={activeConv.otherUserName} size="md" online={!isBooked(activeConv)} />
-                <div className="flex-1">
-                  <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{activeConv.otherUserName}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
-                    {isBooked(activeConv) ? (
-                      <>📅 Appointment booked</>
-                    ) : (
-                      <><Circle size={6} className="fill-green-400 text-green-400" /> Online</>
-                    )}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button className="p-2 rounded-xl text-slate-400 hover:text-sky-500 hover:bg-sky-50 dark:hover:bg-sky-900/20 transition-all" title="Call">
-                    <Phone size={16} />
+              {/* Header */}
+              <div className="p-3.5 border-b border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] bg-white dark:bg-[#18201D] flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setActiveConv(null)}
+                    className="md:hidden p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5"
+                    aria-label="Back"
+                  >
+                    <ArrowLeft size={16} />
                   </button>
-                  <button className="p-2 rounded-xl text-slate-400 hover:text-sky-500 hover:bg-sky-50 dark:hover:bg-sky-900/20 transition-all" title="Video call">
-                    <Video size={16} />
-                  </button>
-                  <button className="p-2 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all" title="More options">
-                    <MoreVertical size={16} />
-                  </button>
+                  <Avatar name={activeConv.otherUserName} size="sm" />
+                  <div>
+                    <h2 className="text-xs font-semibold text-slate-800 dark:text-[#EDEDE8]">
+                      {activeConv.otherUserName}
+                    </h2>
+                    <p className="text-[10px] text-slate-400 dark:text-[#7A8A82]">
+                      {activeConv.otherUserRole === 'COUNSELLOR' ? 'Licensed Counsellor' : 'Student'}
+                    </p>
+                  </div>
                 </div>
               </div>
 
-              {/* Messages */}
-              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-1" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(148,163,184,0.05) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
+              {/* Messages area */}
+              <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
                 {loadingMsgs ? (
                   <div className="flex items-center justify-center h-full">
-                    <Loader2 size={24} className="animate-spin text-sky-500" />
+                    <Loader2 size={20} className="animate-spin text-[#2E5A44] dark:text-[#528D6D]" />
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-full text-center">
-                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-100 to-blue-100 dark:from-sky-900/30 dark:to-blue-900/20 flex items-center justify-center mb-4">
-                      <MessageSquare size={24} className="text-sky-400" />
-                    </div>
-                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No messages yet</p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Say hello! 👋</p>
+                  <div className="flex flex-col items-center justify-center h-full text-center p-4">
+                    <p className="text-xs text-slate-500 dark:text-[#94A39A]">No prior messages.</p>
+                    <p className="text-[11px] text-slate-400 dark:text-[#7A8A82] mt-0.5">Send a message to open your dialogue.</p>
                   </div>
                 ) : (
                   groupedMessages().map(({ date, msgs }) => (
                     <div key={date}>
-                      {/* Date separator */}
-                      <div className="flex items-center gap-3 my-4">
-                        <div className="flex-1 h-px bg-slate-100 dark:bg-slate-700/50" />
-                        <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 px-2 py-1 bg-slate-50 dark:bg-slate-800/60 rounded-full">
+                      <div className="flex items-center gap-2 my-3">
+                        <div className="flex-1 h-px bg-[rgba(0,0,0,0.06)] dark:bg-[rgba(255,255,255,0.06)]" />
+                        <span className="text-[10px] text-slate-400 dark:text-[#7A8A82] px-2 py-0.5 bg-white dark:bg-[#18201D] rounded-full border border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)]">
                           {date}
                         </span>
-                        <div className="flex-1 h-px bg-slate-100 dark:bg-slate-700/50" />
+                        <div className="flex-1 h-px bg-[rgba(0,0,0,0.06)] dark:bg-[rgba(255,255,255,0.06)]" />
                       </div>
-                      {msgs.map((msg, i) => {
+                      {msgs.map(msg => {
                         const isMine = msg.senderId === user?.id;
-                        const showAvatar = !isMine && (i === 0 || msgs[i - 1]?.senderId !== msg.senderId);
                         return (
-                          <div key={msg.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-1.5`}>
-                            {!isMine && (
-                              <div className="w-7 flex-shrink-0 mr-2 mt-auto">
-                                {showAvatar && <Avatar name={activeConv.otherUserName} size="sm" />}
-                              </div>
-                            )}
-                            <div className={`group/msg max-w-[72%] ${isMine ? 'items-end' : 'items-start'} flex flex-col`}>
-                              <div className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
+                          <div key={msg.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-1`}>
+                            <div className={`max-w-[75%] flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+                              <div className={`rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
                                 isMine
-                                  ? 'bg-gradient-to-br from-sky-500 to-blue-500 text-white rounded-br-sm'
-                                  : 'bg-white dark:bg-slate-700/80 text-slate-800 dark:text-slate-200 border border-slate-100/80 dark:border-slate-600/50 rounded-bl-sm'
+                                  ? 'bg-[#2E5A44] text-white rounded-br-sm'
+                                  : 'bg-white dark:bg-[#18201D] text-slate-800 dark:text-[#EDEDE8] border border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] rounded-bl-sm shadow-xs'
                               }`}>
                                 {msg.content}
                               </div>
-                              <div className={`flex items-center gap-1.5 mt-1 px-1 ${isMine ? 'flex-row-reverse' : ''}`}>
-                                <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                                  {formatTime(msg.sentAt)}
-                                </span>
+                              <div className={`flex items-center gap-1 mt-0.5 px-1 ${isMine ? 'flex-row-reverse' : ''}`}>
+                                <span className="text-[9px] text-slate-400 dark:text-[#7A8A82]">{formatTime(msg.sentAt)}</span>
                                 {isMine && (
                                   msg.isRead
-                                    ? <CheckCheck size={12} className="text-sky-400" />
-                                    : <Check size={12} className="text-slate-400" />
+                                    ? <CheckCheck size={11} className="text-[#528D6D]" />
+                                    : <Check size={11} className="text-slate-400" />
                                 )}
                               </div>
                             </div>
@@ -463,61 +394,45 @@ const MessagesPage = () => {
                 <div ref={bottomRef} />
               </div>
 
-              {/* Input area */}
-              <div className="px-4 py-3 border-t border-slate-100/80 dark:border-slate-700/50 bg-white/60 dark:bg-slate-800/40 backdrop-blur-sm">
-                {/* Quick emojis */}
+              {/* Input row */}
+              <div className="p-3 border-t border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] bg-white dark:bg-[#18201D]">
                 {showEmoji && (
-                  <div className="flex items-center gap-2 mb-2 p-2 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 shadow-lg">
+                  <div className="flex items-center gap-2 mb-2 p-2 bg-[#F8F7F4] dark:bg-[#141C19] rounded-xl border border-[rgba(0,0,0,0.06)]">
                     {QUICK_EMOJIS.map(e => (
-                      <button
-                        key={e}
-                        onClick={() => addEmoji(e)}
-                        className="text-xl hover:scale-125 transition-transform"
-                      >
+                      <button key={e} onClick={() => addEmoji(e)} className="text-lg hover:scale-125 transition-transform">
                         {e}
                       </button>
                     ))}
-                    <button onClick={() => setShowEmoji(false)} className="ml-auto text-slate-400 hover:text-slate-600">
-                      <X size={14} />
+                    <button onClick={() => setShowEmoji(false)} className="ml-auto text-slate-400 hover:text-slate-600 p-1">
+                      <X size={13} />
                     </button>
                   </div>
                 )}
-
                 <div className="flex items-end gap-2">
-                  {/* Emoji button */}
                   <button
                     onClick={() => setShowEmoji(v => !v)}
-                    className={`flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
-                      showEmoji ? 'bg-sky-100 dark:bg-sky-900/30 text-sky-500' : 'text-slate-400 hover:text-sky-500 hover:bg-sky-50 dark:hover:bg-sky-900/20'
-                    }`}
+                    className="p-2 text-slate-400 hover:text-[#2E5A44] transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center"
+                    aria-label="Add emoji"
                   >
-                    <Smile size={18} />
+                    <Smile size={17} />
                   </button>
 
-                  {/* Text input */}
-                  <div className="flex-1 relative">
-                    <textarea
-                      ref={textareaRef}
-                      value={newMessage}
-                      onChange={handleTextareaChange}
-                      onKeyDown={handleKeyDown}
-                      placeholder="Type a message…"
-                      rows={1}
-                      className="w-full bg-slate-50 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 rounded-2xl px-4 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400/50 focus:border-sky-300 resize-none transition-all"
-                      style={{ maxHeight: '120px' }}
-                    />
-                    {newMessage.length > 200 && (
-                      <span className="absolute right-3 bottom-2 text-[10px] text-slate-400">
-                        {newMessage.length}/500
-                      </span>
-                    )}
-                  </div>
+                  <textarea
+                    ref={textareaRef}
+                    value={newMessage}
+                    onChange={handleTextareaChange}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Type a message… (Enter to send)"
+                    rows={1}
+                    className="flex-1 bg-[#F8F7F4] dark:bg-[#141C19] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-xl px-3.5 py-2 text-xs text-slate-800 dark:text-[#EDEDE8] placeholder:text-slate-400 focus:outline-none focus:border-[#2E5A44] dark:focus:border-[#528D6D] resize-none"
+                    style={{ maxHeight: '100px' }}
+                  />
 
-                  {/* Send button */}
                   <button
                     onClick={handleSend}
                     disabled={!newMessage.trim() || sending}
-                    className="flex-shrink-0 w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-500 hover:from-sky-400 hover:to-blue-400 text-white flex items-center justify-center shadow-md shadow-sky-500/30 transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:scale-105 active:scale-95"
+                    className="p-2.5 rounded-xl bg-[#2E5A44] hover:bg-[#234534] dark:bg-[#528D6D] text-white disabled:opacity-40 transition-colors flex-shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                    aria-label="Send message"
                   >
                     {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                   </button>
@@ -530,25 +445,22 @@ const MessagesPage = () => {
 
       {/* Delete confirmation modal */}
       {showDeleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowDeleteConfirm(null)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-2xl max-w-sm w-full mx-4 border border-slate-100 dark:border-slate-700" onClick={e => e.stopPropagation()}>
-            <div className="w-12 h-12 rounded-2xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4 mx-auto">
-              <Trash2 size={22} className="text-red-500" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-800 dark:text-white text-center mb-2">Delete Conversation?</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 text-center mb-6">
-              This will remove the conversation from your list. This action cannot be undone.
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" onClick={() => setShowDeleteConfirm(null)}>
+          <div className="bg-white dark:bg-[#18201D] rounded-2xl p-6 max-w-sm w-full border border-[rgba(0,0,0,0.08)] shadow-xl" onClick={e => e.stopPropagation()}>
+            <h3 className="text-sm font-serif font-bold text-slate-800 dark:text-[#EDEDE8] mb-1.5">Delete Conversation</h3>
+            <p className="text-xs text-slate-500 dark:text-[#94A39A] mb-5">
+              This will remove this conversation from your list.
             </p>
-            <div className="flex gap-3">
+            <div className="flex gap-2.5">
               <button
                 onClick={() => setShowDeleteConfirm(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                className="flex-1 py-2 rounded-xl border border-[rgba(0,0,0,0.08)] text-xs font-medium text-slate-600 dark:text-[#94A39A] min-h-[38px]"
               >
                 Cancel
               </button>
               <button
                 onClick={() => handleDeleteConversation(showDeleteConfirm)}
-                className="flex-1 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-semibold transition-colors"
+                className="flex-1 py-2 rounded-xl bg-[#B35638] text-white text-xs font-semibold hover:opacity-90 min-h-[38px]"
               >
                 Delete
               </button>

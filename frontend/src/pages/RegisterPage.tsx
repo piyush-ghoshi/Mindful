@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Sparkles, ArrowRight, GraduationCap, HeartHandshake, CheckCircle } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, GraduationCap, HeartHandshake, Loader2, Heart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import GoogleProfileModal from '../components/GoogleProfileModal';
 
 const GoogleIcon = () => (
-  <svg className="w-5 h-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+  <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
     <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
     <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
@@ -17,20 +17,14 @@ const ROLES = [
   {
     id: 'STUDENT',
     label: 'Student',
-    desc: 'Track wellness & book sessions',
+    desc: 'Self-reflection, wellness tracking, & sessions',
     icon: GraduationCap,
-    gradient: 'from-teal-400 to-emerald-500',
-    activeBorder: 'border-teal-400/80',
-    activeBg: 'bg-teal-400/10',
   },
   {
     id: 'COUNSELLOR',
     label: 'Counsellor',
-    desc: 'Provide support & manage sessions',
+    desc: 'Clinical appointments & student care',
     icon: HeartHandshake,
-    gradient: 'from-violet-400 to-purple-500',
-    activeBorder: 'border-violet-400/80',
-    activeBg: 'bg-violet-400/10',
   },
 ];
 
@@ -50,17 +44,16 @@ const RegisterPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [focusedField, setFocusedField] = useState<string | null>(null);
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!form.firstName.trim()) e.firstName = 'Required';
-    if (!form.lastName.trim()) e.lastName = 'Required';
-    if (!form.email) e.email = 'Email is required';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = 'Invalid email';
-    if (!form.password) e.password = 'Password is required';
-    else if (form.password.length < 8) e.password = 'At least 8 characters';
-    if (form.password !== form.confirmPassword) e.confirmPassword = 'Passwords don\'t match';
+    if (!form.firstName.trim()) e.firstName = 'First name is required.';
+    if (!form.lastName.trim()) e.lastName = 'Last name is required.';
+    if (!form.email) e.email = 'Email address is required.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = 'Please enter a valid email address.';
+    if (!form.password) e.password = 'Password is required.';
+    else if (form.password.length < 8) e.password = 'Password must be at least 8 characters.';
+    if (form.password !== form.confirmPassword) e.confirmPassword = 'Passwords do not match.';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -77,26 +70,30 @@ const RegisterPage = () => {
       setSubmitting(true);
       await register(form.email, form.password, form.firstName, form.lastName, form.role);
       navigate('/dashboard');
-    } catch { /* shown via authError */ }
-    finally { setSubmitting(false); }
+    } catch {
+      // Handled via authError
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleGoogle = () => {
-    const promise = signInWithGoogle();
-    setGoogleLoading(true);
-    promise
-      .then(({ isNewUser }) => { if (!isNewUser) navigate('/dashboard'); })
-      .catch(() => {})
-      .finally(() => setGoogleLoading(false));
+  const handleGoogle = async () => {
+    try {
+      setGoogleLoading(true);
+      const res = await signInWithGoogle();
+      if (!res.isNewUser) navigate('/dashboard');
+    } catch {
+      // Handled via authError
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   const inputCls = (field: string) =>
-    `w-full bg-white/10 border-2 rounded-2xl px-4 py-3.5 text-white placeholder:text-white/40 focus:outline-none transition-all duration-200 text-sm ${
+    `w-full bg-[#18201D] border rounded-xl px-4 py-3 text-sm text-[#EDEDE8] placeholder:text-[#586860] focus:outline-none transition-colors duration-200 ${
       errors[field]
-        ? 'border-red-400/70 bg-red-400/5'
-        : focusedField === field
-        ? 'border-teal-400/80 bg-white/15 shadow-lg shadow-teal-500/10'
-        : 'border-white/20 hover:border-white/30'
+        ? 'border-[#B35638] focus:border-[#B35638]'
+        : 'border-[rgba(255,255,255,0.08)] focus:border-[#528D6D] focus:ring-1 focus:ring-[#528D6D]'
     }`;
 
   // Password strength
@@ -108,268 +105,273 @@ const RegisterPage = () => {
     if (/[A-Z]/.test(pw)) score++;
     if (/[0-9]/.test(pw)) score++;
     if (/[^A-Za-z0-9]/.test(pw)) score++;
-    if (score <= 1) return { pct: 25, label: 'Weak', color: 'bg-red-400' };
-    if (score === 2) return { pct: 50, label: 'Fair', color: 'bg-yellow-400' };
-    if (score === 3) return { pct: 75, label: 'Good', color: 'bg-teal-400' };
-    return { pct: 100, label: 'Strong', color: 'bg-emerald-400' };
+    if (score <= 1) return { pct: 25, label: 'Weak', color: 'bg-[#B35638]' };
+    if (score === 2) return { pct: 50, label: 'Fair', color: 'bg-[#C28E3A]' };
+    if (score === 3) return { pct: 75, label: 'Good', color: 'bg-[#528D6D]' };
+    return { pct: 100, label: 'Strong', color: 'bg-[#528D6D]' };
   };
   const strength = pwStrength();
 
   return (
     <>
-      <div className="min-h-screen flex" style={{
-        background: 'linear-gradient(135deg, #0f2027 0%, #1a3a4a 30%, #0d3d30 60%, #0f2027 100%)',
-      }}>
-        {/* Animated orbs */}
-        <div className="fixed inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full opacity-20 blur-3xl"
-            style={{ background: 'radial-gradient(circle, #a78bfa, transparent)' }} />
-          <div className="absolute top-1/2 -left-48 w-[500px] h-[500px] rounded-full opacity-10 blur-3xl"
-            style={{ background: 'radial-gradient(circle, #14b8a6, transparent)' }} />
-          <div className="absolute -bottom-32 right-1/3 w-80 h-80 rounded-full opacity-15 blur-3xl"
-            style={{ background: 'radial-gradient(circle, #10b981, transparent)' }} />
-        </div>
-
-        {/* Left panel */}
-        <div className="hidden lg:flex w-1/2 flex-col justify-between p-14 relative">
-          {/* Logo */}
+      <div className="min-h-screen flex bg-[#111614] text-[#EDEDE8]">
+        {/* Left Side: Editorial Story */}
+        <div className="hidden lg:flex w-1/2 flex-col justify-between p-16 border-r border-[rgba(255,255,255,0.06)] relative overflow-hidden bg-[#141C19]">
+          {/* Brand */}
           <div className="flex items-center gap-3">
-            <img src="/mindful-logo.png" alt="Mindful" className="w-11 h-11 rounded-2xl object-cover shadow-lg shadow-teal-500/40" />
-            <span className="text-white font-bold text-xl tracking-tight">Mindful</span>
+            <div className="w-10 h-10 rounded-xl bg-[#222B27] flex items-center justify-center text-[#528D6D]">
+              <Heart size={20} className="fill-[#528D6D]/30" />
+            </div>
+            <span className="font-serif text-2xl font-bold tracking-tight text-[#EDEDE8]">
+              Mindful
+            </span>
           </div>
 
-          {/* Main text */}
-          <div className="space-y-10">
-            <div>
-              <h1 className="text-5xl font-black text-white leading-tight mb-4">
-                Begin your<br />
-                <span className="text-transparent bg-clip-text" style={{ backgroundImage: 'linear-gradient(90deg, #a78bfa, #8b5cf6)' }}>
-                  wellness journey.
-                </span>
+          {/* Narrative */}
+          <div className="space-y-6 max-w-md">
+            <div className="space-y-3">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#528D6D]">
+                Sanctuary for your wellbeing
+              </span>
+              <h1 className="text-4xl font-serif font-bold text-[#EDEDE8] leading-tight">
+                Begin your mindful journey today.
               </h1>
-              <p className="text-white/60 text-lg leading-relaxed max-w-md">
-                Join thousands of students and counsellors building healthier minds together.
+              <p className="text-sm text-[#94A39A] leading-relaxed">
+                Join a secure community of students and licensed mental health practitioners committed to gentle, empathetic, and confidential support.
               </p>
             </div>
 
-            {/* What you get */}
-            <div className="space-y-4">
+            <div className="space-y-3 pt-4 border-t border-[rgba(255,255,255,0.08)]">
               {[
-                'Personalised AI mental health reports',
-                'Direct messaging with counsellors',
-                'Daily mood & wellness tracking',
-                'Private & completely confidential',
-              ].map(text => (
-                <div key={text} className="flex items-center gap-3">
-                  <div className="w-5 h-5 rounded-full bg-teal-400/20 flex items-center justify-center flex-shrink-0">
-                    <CheckCircle size={13} className="text-teal-400" />
+                'Private assessment with personalized wellness reports',
+                'Seamless appointment booking with licensed counsellors',
+                'Daily mood, energy, and sleep reflection tools',
+                'Complete confidentiality and data protection',
+              ].map(item => (
+                <div key={item} className="flex items-center gap-3 text-xs text-[#94A39A]">
+                  <div className="w-4 h-4 rounded-full bg-[#222B27] text-[#528D6D] flex items-center justify-center flex-shrink-0 text-[10px]">
+                    ✓
                   </div>
-                  <span className="text-white/70 text-sm">{text}</span>
+                  <span>{item}</span>
                 </div>
               ))}
             </div>
 
-            {/* Stats */}
-            <div className="flex gap-8">
-              {[
-                { val: '5,000+', label: 'Students' },
-                { val: '200+', label: 'Counsellors' },
-                { val: '4.9★', label: 'Rating' },
-              ].map(({ val, label }) => (
-                <div key={label}>
-                  <p className="text-2xl font-black text-white">{val}</p>
-                  <p className="text-white/40 text-xs mt-0.5">{label}</p>
-                </div>
-              ))}
+            <div className="flex gap-10 pt-2">
+              <div>
+                <p className="text-xl font-serif font-bold text-[#EDEDE8]">100%</p>
+                <p className="text-[11px] text-[#7A8A82]">Confidential</p>
+              </div>
+              <div>
+                <p className="text-xl font-serif font-bold text-[#EDEDE8]">24 / 7</p>
+                <p className="text-[11px] text-[#7A8A82]">Companion Support</p>
+              </div>
             </div>
           </div>
 
-          <p className="text-white/30 text-xs">© 2025 Mindful Wellness. All rights reserved.</p>
+          <p className="text-xs text-[#586860]">
+            &copy; {new Date().getFullYear()} Mindful Platform. All rights reserved.
+          </p>
         </div>
 
-        {/* Right panel — form */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-8 relative overflow-y-auto">
-          <div className="w-full max-w-md py-4">
-            {/* Mobile logo */}
-            <div className="flex items-center gap-3 mb-6 lg:hidden">
-              <img src="/mindful-logo.png" alt="Mindful" className="w-9 h-9 rounded-xl object-cover" />
-              <span className="text-white font-bold text-lg">Mindful</span>
+        {/* Right Side: Registration Form */}
+        <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 overflow-y-auto">
+          <div className="w-full max-w-md py-6">
+            <div className="mb-6">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#528D6D]">
+                Account Registration
+              </span>
+              <h2 className="text-3xl font-serif font-bold text-[#EDEDE8] mt-1">
+                Create an account
+              </h2>
+              <p className="text-xs text-[#94A39A] mt-1">
+                Begin your safe, confidential wellness experience
+              </p>
             </div>
 
-            {/* Card */}
-            <div className="bg-white/10 backdrop-blur-2xl border border-white/20 rounded-3xl p-7 shadow-2xl">
-              {/* Header */}
-              <div className="mb-6">
-                <div className="flex items-center gap-2 mb-1">
-                  <Sparkles size={16} className="text-violet-400" />
-                  <span className="text-violet-400 text-xs font-semibold uppercase tracking-widest">Get started</span>
-                </div>
-                <h2 className="text-3xl font-black text-white">Create account</h2>
-                <p className="text-white/50 text-sm mt-1">It takes less than a minute</p>
+            {authError && (
+              <div className="mb-5 p-3.5 rounded-xl bg-[#B35638]/10 border border-[#B35638]/20 text-[#B35638] text-xs">
+                {authError}
               </div>
+            )}
 
-              {authError && (
-                <div className="mb-4 p-3.5 rounded-2xl bg-red-400/10 border border-red-400/30 text-red-300 text-sm flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-red-400 flex-shrink-0" />
-                  {authError}
-                </div>
-              )}
+            {/* Google Signup */}
+            <button
+              type="button"
+              onClick={handleGoogle}
+              disabled={loading || submitting || googleLoading}
+              className="w-full flex items-center justify-center gap-3 bg-[#18201D] hover:bg-[#202B27] text-[#EDEDE8] border border-[rgba(255,255,255,0.08)] py-3 rounded-xl transition-colors duration-200 disabled:opacity-50 text-xs font-semibold min-h-[44px]"
+            >
+              <GoogleIcon />
+              <span>{googleLoading ? 'Connecting…' : 'Continue with Google'}</span>
+            </button>
 
-              {/* Google */}
-              <button
-                onClick={handleGoogle}
-                disabled={loading || submitting || googleLoading}
-                className="w-full flex items-center justify-center gap-3 bg-white/90 hover:bg-white text-slate-800 font-semibold py-3.5 rounded-2xl transition-all duration-200 disabled:opacity-50 shadow-lg text-sm mb-5 hover:shadow-xl hover:scale-[1.01] active:scale-[0.99]"
-              >
-                <GoogleIcon />
-                {googleLoading ? 'Connecting…' : 'Sign up with Google'}
-              </button>
+            {/* Divider */}
+            <div className="flex items-center gap-4 my-5">
+              <div className="flex-1 h-px bg-[rgba(255,255,255,0.08)]" />
+              <span className="text-[11px] text-[#586860] uppercase tracking-wider">or register with email</span>
+              <div className="flex-1 h-px bg-[rgba(255,255,255,0.08)]" />
+            </div>
 
-              {/* Divider */}
-              <div className="flex items-center gap-3 mb-5">
-                <div className="flex-1 h-px bg-white/15" />
-                <span className="text-white/30 text-xs">or fill in the form</span>
-                <div className="flex-1 h-px bg-white/15" />
-              </div>
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Role picker */}
-                <div>
-                  <label className="block text-white/70 text-xs font-semibold uppercase tracking-wider mb-2.5">I am a…</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    {ROLES.map(({ id, label, desc, icon: Icon, gradient, activeBorder, activeBg }) => (
-                      <button
-                        key={id} type="button"
-                        onClick={() => setForm(p => ({ ...p, role: id }))}
-                        className={`relative flex flex-col items-center gap-2 p-4 rounded-2xl border-2 text-center transition-all duration-200 ${
-                          form.role === id
-                            ? `${activeBorder} ${activeBg}`
-                            : 'border-white/15 hover:border-white/30 bg-white/5'
-                        }`}
-                      >
-                        {form.role === id && (
-                          <div className="absolute top-2 right-2 w-4 h-4 rounded-full bg-teal-400 flex items-center justify-center">
-                            <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="2.5">
-                              <path d="M2 6l3 3 5-5" strokeLinecap="round" strokeLinejoin="round"/>
-                            </svg>
-                          </div>
-                        )}
-                        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-sm`}>
-                          <Icon size={18} className="text-white" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-bold text-white">{label}</p>
-                          <p className="text-[10px] text-white/40 leading-tight mt-0.5">{desc}</p>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Name */}
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Role selection */}
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A39A] mb-2">
+                  Account Type
+                </label>
                 <div className="grid grid-cols-2 gap-3">
-                  {(['firstName', 'lastName'] as const).map(field => (
-                    <div key={field}>
-                      <label className="block text-white/70 text-xs font-semibold uppercase tracking-wider mb-2">
-                        {field === 'firstName' ? 'First name' : 'Last name'}
-                      </label>
-                      <input
-                        name={field} type="text" value={form[field]}
-                        onChange={handleChange}
-                        placeholder={field === 'firstName' ? 'Alex' : 'Johnson'}
-                        disabled={loading || submitting}
-                        onFocus={() => setFocusedField(field)}
-                        onBlur={() => setFocusedField(null)}
-                        className={inputCls(field)}
-                      />
-                      {errors[field] && <p className="text-red-400 text-xs mt-1"><span>⚠ </span>{errors[field]}</p>}
-                    </div>
+                  {ROLES.map(({ id, label, desc, icon: Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setForm(p => ({ ...p, role: id }))}
+                      className={`flex flex-col items-start p-3.5 rounded-xl border text-left transition-colors duration-200 min-h-[92px] ${
+                        form.role === id
+                          ? 'border-[#528D6D] bg-[#528D6D]/10 text-[#EDEDE8]'
+                          : 'border-[rgba(255,255,255,0.08)] bg-[#18201D] text-[#94A39A] hover:border-[rgba(255,255,255,0.15)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full mb-1">
+                        <Icon size={16} className={form.role === id ? 'text-[#528D6D]' : 'text-[#7A8A82]'} />
+                        {form.role === id && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#528D6D]" />
+                        )}
+                      </div>
+                      <p className="text-xs font-semibold text-[#EDEDE8]">{label}</p>
+                      <p className="text-[10px] text-[#7A8A82] leading-tight mt-0.5">{desc}</p>
+                    </button>
                   ))}
                 </div>
+              </div>
 
-                {/* Email */}
-                <div>
-                  <label className="block text-white/70 text-xs font-semibold uppercase tracking-wider mb-2" htmlFor="reg-email">
-                    Email address
-                  </label>
-                  <input
-                    id="reg-email" name="email" type="email"
-                    value={form.email} onChange={handleChange}
-                    placeholder="you@university.edu"
-                    disabled={loading || submitting}
-                    onFocus={() => setFocusedField('email')}
-                    onBlur={() => setFocusedField(null)}
-                    className={inputCls('email')}
-                  />
-                  {errors.email && <p className="text-red-400 text-xs mt-1"><span>⚠ </span>{errors.email}</p>}
-                </div>
-
-                {/* Password */}
-                <div>
-                  <label className="block text-white/70 text-xs font-semibold uppercase tracking-wider mb-2">Password</label>
-                  <div className="relative">
+              {/* Names */}
+              <div className="grid grid-cols-2 gap-3">
+                {(['firstName', 'lastName'] as const).map(field => (
+                  <div key={field}>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A39A] mb-1.5">
+                      {field === 'firstName' ? 'First Name' : 'Last Name'}
+                    </label>
                     <input
-                      name="password" type={showPassword ? 'text' : 'password'}
-                      value={form.password} onChange={handleChange}
-                      placeholder="Min. 8 characters"
+                      name={field}
+                      type="text"
+                      value={form[field]}
+                      onChange={handleChange}
+                      placeholder={field === 'firstName' ? 'Aria' : 'Chen'}
                       disabled={loading || submitting}
-                      onFocus={() => setFocusedField('password')}
-                      onBlur={() => setFocusedField(null)}
-                      className={`${inputCls('password')} pr-12`}
+                      className={inputCls(field)}
                     />
-                    <button type="button" onClick={() => setShowPassword(s => !s)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition-colors">
-                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
+                    {errors[field] && (
+                      <p className="text-[#B35638] text-[11px] mt-1">{errors[field]}</p>
+                    )}
                   </div>
-                  {form.password && (
-                    <div className="flex items-center gap-2 mt-2">
-                      <div className="flex-1 h-1 rounded-full bg-white/10 overflow-hidden">
-                        <div className={`h-full rounded-full ${strength.color} transition-all duration-300`}
-                          style={{ width: `${strength.pct}%` }} />
-                      </div>
-                      <span className="text-[10px] text-white/50 font-medium">{strength.label}</span>
-                    </div>
-                  )}
-                  {errors.password && <p className="text-red-400 text-xs mt-1"><span>⚠ </span>{errors.password}</p>}
-                </div>
+                ))}
+              </div>
 
-                {/* Confirm password */}
-                <div>
-                  <label className="block text-white/70 text-xs font-semibold uppercase tracking-wider mb-2">Confirm password</label>
-                  <input
-                    name="confirmPassword" type="password"
-                    value={form.confirmPassword} onChange={handleChange}
-                    placeholder="Re-enter password"
-                    disabled={loading || submitting}
-                    onFocus={() => setFocusedField('confirmPassword')}
-                    onBlur={() => setFocusedField(null)}
-                    className={inputCls('confirmPassword')}
-                  />
-                  {errors.confirmPassword && <p className="text-red-400 text-xs mt-1"><span>⚠ </span>{errors.confirmPassword}</p>}
-                </div>
-
-                {/* Submit */}
-                <button
-                  type="submit"
+              {/* Email */}
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A39A] mb-1.5" htmlFor="reg-email">
+                  Email Address
+                </label>
+                <input
+                  id="reg-email"
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="student@university.edu"
                   disabled={loading || submitting}
-                  className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-violet-500 to-purple-500 hover:from-violet-400 hover:to-purple-400 text-white font-bold py-4 rounded-2xl transition-all duration-200 disabled:opacity-50 shadow-lg shadow-violet-500/30 hover:shadow-xl hover:shadow-violet-500/40 hover:scale-[1.01] active:scale-[0.99] text-sm mt-1"
-                >
-                  {loading || submitting ? (
-                    <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Creating account…</>
-                  ) : (
-                    <>Create account <ArrowRight size={16} /></>
-                  )}
-                </button>
-              </form>
+                  className={inputCls('email')}
+                />
+                {errors.email && (
+                  <p className="text-[#B35638] text-[11px] mt-1">{errors.email}</p>
+                )}
+              </div>
 
-              <p className="mt-5 text-center text-white/40 text-sm">
-                Already have an account?{' '}
-                <Link to="/login" className="text-teal-400 hover:text-teal-300 font-semibold transition-colors">
-                  Sign in →
-                </Link>
-              </p>
-            </div>
+              {/* Password */}
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A39A] mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={form.password}
+                    onChange={handleChange}
+                    placeholder="At least 8 characters"
+                    disabled={loading || submitting}
+                    className={`${inputCls('password')} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(s => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#586860] hover:text-[#EDEDE8] transition-colors p-1"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                {form.password && (
+                  <div className="flex items-center gap-2 mt-2">
+                    <div className="flex-1 h-1 rounded-full bg-[rgba(255,255,255,0.08)] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${strength.color} transition-all duration-300`}
+                        style={{ width: `${strength.pct}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] text-[#7A8A82]">{strength.label}</span>
+                  </div>
+                )}
+                {errors.password && (
+                  <p className="text-[#B35638] text-[11px] mt-1">{errors.password}</p>
+                )}
+              </div>
+
+              {/* Confirm Password */}
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A39A] mb-1.5">
+                  Confirm Password
+                </label>
+                <input
+                  name="confirmPassword"
+                  type="password"
+                  value={form.confirmPassword}
+                  onChange={handleChange}
+                  placeholder="Re-enter password"
+                  disabled={loading || submitting}
+                  className={inputCls('confirmPassword')}
+                />
+                {errors.confirmPassword && (
+                  <p className="text-[#B35638] text-[11px] mt-1">{errors.confirmPassword}</p>
+                )}
+              </div>
+
+              {/* Submit */}
+              <button
+                type="submit"
+                disabled={loading || submitting}
+                className="w-full flex items-center justify-center gap-2 bg-[#2E5A44] hover:bg-[#234534] text-white font-semibold py-3 rounded-xl transition-colors duration-200 disabled:opacity-50 text-xs tracking-wide shadow-xs mt-2 min-h-[44px]"
+              >
+                {loading || submitting ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Creating account…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Create account</span>
+                    <ArrowRight size={14} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <p className="mt-6 text-center text-xs text-[#7A8A82]">
+              Already have an account?{' '}
+              <Link to="/login" className="text-[#528D6D] hover:underline font-semibold ml-1">
+                Sign in
+              </Link>
+            </p>
           </div>
         </div>
       </div>

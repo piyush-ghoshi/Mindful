@@ -1,8 +1,9 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, Sun, Moon, LogOut } from 'lucide-react';
+import { Menu, X, Sun, Moon, LogOut, Heart } from 'lucide-react';
 import { useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 const publicNav = [
   { to: '/about',           label: 'About Us' },
@@ -25,119 +26,132 @@ const PublicLayout = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f0faf8] dark:bg-[#0b1221] flex flex-col">
-
-      {/* ── Top nav ── */}
-      <header className="sticky top-0 z-40 transition-all duration-300"
-        style={{
-          background: theme === 'dark' ? 'rgba(11,18,33,0.85)' : 'rgba(240,250,248,0.88)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          borderBottom: theme === 'dark' ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(20,184,166,0.12)',
-          boxShadow: theme === 'dark' ? '0 4px 20px rgba(0,0,0,0.3)' : '0 2px 16px rgba(20,184,166,0.08)',
-        }}>
+    <div className="min-h-screen bg-[#FBFBF9] dark:bg-[#111614] text-[#1C2420] dark:text-[#EDEDE8] flex flex-col transition-colors duration-300">
+      {/* ── Top Navigation ── */}
+      <header className="sticky top-0 z-40 glass-header">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-
           {/* Brand */}
           <Link to={isAuthenticated ? dashPath : '/'} className="flex items-center gap-2.5 group">
-            <img src="/mindful-logo.png" alt="Mindful" className="w-9 h-9 rounded-xl object-cover shadow-md shadow-teal-500/30 group-hover:shadow-lg group-hover:shadow-teal-500/40 transition-all" />
-            <span className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-teal-600 to-emerald-600 dark:from-teal-400 dark:to-emerald-400 tracking-tight">
+            <div className="w-8 h-8 rounded-xl bg-[#EBF2ED] dark:bg-[#222B27] flex items-center justify-center text-[#2E5A44] dark:text-[#528D6D] group-hover:scale-105 transition-transform duration-300">
+              <Heart size={18} className="fill-[#2E5A44]/20 dark:fill-[#528D6D]/30" />
+            </div>
+            <span className="font-serif text-xl font-bold tracking-tight text-[#1C2420] dark:text-[#EDEDE8]">
               Mindful
             </span>
           </Link>
 
-          {/* Desktop nav */}
-          <nav className="hidden md:flex items-center gap-0.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl px-2 py-1.5 border border-white/60 dark:border-slate-700/50">
+          {/* Desktop Navigation */}
+          <nav className="hidden md:flex items-center gap-1 bg-[#F4F2EC] dark:bg-[#18201D] rounded-xl p-1 border border-[rgba(30,41,35,0.06)] dark:border-[rgba(255,255,255,0.06)]">
             {publicNav.map(({ to, label }) => {
               const active = location.pathname === to;
               return (
-                <Link key={to} to={to}
-                  className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold transition-all ${
+                <Link
+                  key={to}
+                  to={to}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all duration-200 ${
                     active
-                      ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-sm shadow-teal-500/30'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-teal-700 dark:hover:text-teal-300 hover:bg-teal-50 dark:hover:bg-slate-700/60'
-                  }`}>
+                      ? 'bg-white dark:bg-[#222B27] text-[#2E5A44] dark:text-[#528D6D] shadow-xs'
+                      : 'text-[#586860] dark:text-[#94A39A] hover:text-[#1C2420] dark:hover:text-[#EDEDE8]'
+                  }`}
+                >
                   {label}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Right actions */}
-          <div className="flex items-center gap-1.5">
-            <button onClick={toggleTheme}
-              className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-white/70 dark:hover:bg-slate-800 transition-all">
-              {theme === 'dark' ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} className="text-slate-500" />}
+          {/* Right Actions */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={toggleTheme}
+              className="p-2.5 rounded-xl text-[#586860] dark:text-[#94A39A] hover:bg-[#F4F2EC] dark:hover:bg-[#18201D] transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            >
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </button>
 
             {isAuthenticated ? (
-              <>
-                <Link to={dashPath}
-                  className="hidden md:flex items-center gap-2 pl-1 pr-3 py-1 rounded-2xl bg-white/60 dark:bg-slate-800/60 border border-transparent hover:border-teal-200 dark:hover:border-slate-700 transition-all">
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center text-white text-xs font-black">
-                    {user?.firstName?.[0]}{user?.lastName?.[0]}
-                  </div>
-                  <div className="text-left">
-                    <p className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight">{user?.firstName}</p>
-                    <p className="text-[10px] text-teal-600 dark:text-teal-400 font-semibold leading-tight">Dashboard →</p>
-                  </div>
+              <div className="hidden md:flex items-center gap-2">
+                <Link
+                  to={dashPath}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#EBF2ED] dark:bg-[#222B27] text-[#2E5A44] dark:text-[#528D6D] text-xs font-semibold hover:bg-[#DFEAE2] transition-colors"
+                >
+                  Dashboard →
                 </Link>
-                <button onClick={handleLogout}
-                  className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-all">
-                  <LogOut size={14} /> Sign Out
+                <button
+                  onClick={handleLogout}
+                  className="p-2 rounded-xl text-[#8E9E96] hover:text-[#B35638] transition-colors"
+                  aria-label="Sign out"
+                  title="Sign out"
+                >
+                  <LogOut size={16} />
                 </button>
-              </>
+              </div>
             ) : (
-              <>
-                <Link to="/login"
-                  className="hidden md:block px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-400 transition-colors">
+              <div className="hidden md:flex items-center gap-2">
+                <Link
+                  to="/login"
+                  className="px-4 py-2 text-xs font-semibold text-[#586860] dark:text-[#94A39A] hover:text-[#1C2420] dark:hover:text-[#EDEDE8] transition-colors"
+                >
                   Sign In
                 </Link>
-                <Link to="/register"
-                  className="hidden md:flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white rounded-xl text-sm font-bold transition-all shadow-md shadow-teal-500/20">
-                  Get Started
+                <Link
+                  to="/register"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E5A44] hover:bg-[#244836] text-white text-xs font-semibold transition-colors shadow-xs"
+                >
+                  Join Sanctuary
                 </Link>
-              </>
+              </div>
             )}
 
-            <button onClick={() => setMenuOpen(!menuOpen)}
-              className="md:hidden p-2 rounded-xl hover:bg-white/70 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition-all">
+            {/* Mobile hamburger */}
+            <button
+              onClick={() => setMenuOpen((o) => !o)}
+              className="md:hidden p-2.5 rounded-xl hover:bg-[#F4F2EC] dark:hover:bg-[#18201D] text-[#586860] dark:text-[#94A39A] min-h-[44px] min-w-[44px] flex items-center justify-center"
+              aria-label="Toggle navigation menu"
+            >
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
 
-        {/* Mobile menu */}
+        {/* Mobile menu dropdown */}
         {menuOpen && (
-          <div className="md:hidden px-4 py-3 flex flex-col gap-1"
-            style={{ borderTop: '1px solid rgba(20,184,166,0.12)', background: theme === 'dark' ? 'rgba(11,18,33,0.95)' : 'rgba(240,250,248,0.97)' }}>
+          <div className="md:hidden border-t border-[rgba(30,41,35,0.06)] dark:border-[rgba(255,255,255,0.06)] bg-white dark:bg-[#18201D] px-6 py-4 space-y-3">
             {publicNav.map(({ to, label }) => (
-              <Link key={to} to={to} onClick={() => setMenuOpen(false)}
-                className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-teal-50 dark:hover:bg-slate-800 transition-colors">
+              <Link
+                key={to}
+                to={to}
+                onClick={() => setMenuOpen(false)}
+                className="block py-2 text-sm font-medium text-[#586860] dark:text-[#94A39A] hover:text-[#1C2420] dark:hover:text-[#EDEDE8]"
+              >
                 {label}
               </Link>
             ))}
-            <div className="flex gap-2 mt-2 pt-2" style={{ borderTop: '1px solid rgba(20,184,166,0.12)' }}>
+            <div className="pt-3 border-t border-[rgba(30,41,35,0.06)] dark:border-[rgba(255,255,255,0.06)] flex flex-col gap-2">
               {isAuthenticated ? (
-                <>
-                  <Link to={dashPath} onClick={() => setMenuOpen(false)}
-                    className="flex-1 py-2.5 rounded-xl text-sm font-bold text-center bg-gradient-to-r from-teal-500 to-emerald-500 text-white">
-                    Dashboard
-                  </Link>
-                  <button onClick={handleLogout}
-                    className="px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
-                    Sign Out
-                  </button>
-                </>
+                <Link
+                  to={dashPath}
+                  onClick={() => setMenuOpen(false)}
+                  className="w-full text-center py-2.5 rounded-xl bg-[#2E5A44] text-white text-xs font-semibold"
+                >
+                  Go to Dashboard
+                </Link>
               ) : (
                 <>
-                  <Link to="/login" onClick={() => setMenuOpen(false)}
-                    className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-center border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
+                  <Link
+                    to="/login"
+                    onClick={() => setMenuOpen(false)}
+                    className="w-full text-center py-2.5 rounded-xl border border-[rgba(30,41,35,0.1)] dark:border-[rgba(255,255,255,0.1)] text-xs font-semibold"
+                  >
                     Sign In
                   </Link>
-                  <Link to="/register" onClick={() => setMenuOpen(false)}
-                    className="flex-1 py-2.5 rounded-xl text-sm font-bold text-center bg-gradient-to-r from-teal-500 to-emerald-500 text-white">
-                    Get Started
+                  <Link
+                    to="/register"
+                    onClick={() => setMenuOpen(false)}
+                    className="w-full text-center py-2.5 rounded-xl bg-[#2E5A44] text-white text-xs font-semibold"
+                  >
+                    Join Sanctuary
                   </Link>
                 </>
               )}
@@ -146,25 +160,24 @@ const PublicLayout = () => {
         )}
       </header>
 
-      {/* Page content */}
-      <main className="flex-1 max-w-6xl mx-auto w-full px-6 py-12">
-        <Outlet />
+      {/* Main Content with Error Boundary */}
+      <main className="flex-1">
+        <ErrorBoundary fallbackTitle="Page Unavailable" fallbackMessage="We couldn't render this page. Take a moment and refresh.">
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       {/* Footer */}
-      <footer className="mt-8 py-10"
-        style={{ borderTop: '1px solid rgba(20,184,166,0.12)', background: theme === 'dark' ? 'rgba(11,18,33,0.8)' : 'rgba(240,250,248,0.9)' }}>
-        <div className="max-w-6xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <img src="/mindful-logo.png" alt="Mindful" className="w-8 h-8 rounded-lg object-cover" />
-            <span className="font-black text-transparent bg-clip-text bg-gradient-to-r from-teal-600 to-emerald-600 dark:from-teal-400 dark:to-emerald-400">Mindful</span>
+      <footer className="border-t border-[rgba(30,41,35,0.06)] dark:border-[rgba(255,255,255,0.06)] bg-[#F4F2EC] dark:bg-[#18201D] py-10 px-6">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#8E9E96]">
+          <div className="flex items-center gap-2">
+            <span className="font-serif font-bold text-[#1C2420] dark:text-[#EDEDE8]">Mindful</span>
+            <span>— A confidential student wellness sanctuary.</span>
           </div>
-          <nav className="flex items-center gap-6 text-sm text-slate-500 dark:text-slate-400">
-            {publicNav.map(({ to, label }) => (
-              <Link key={to} to={to} className="hover:text-teal-600 dark:hover:text-teal-400 transition-colors">{label}</Link>
-            ))}
-          </nav>
-          <p className="text-xs text-slate-400 dark:text-slate-500">© 2024 Mindful · All rights reserved.</p>
+          <div className="flex items-center gap-6">
+            <Link to="/about" className="hover:text-[#1C2420] dark:hover:text-[#EDEDE8] transition-colors">About</Link>
+            <Link to="/crisis-support" className="hover:text-[#B35638] transition-colors font-medium">Crisis Helpline (112)</Link>
+          </div>
         </div>
       </footer>
     </div>

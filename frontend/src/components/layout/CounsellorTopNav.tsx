@@ -10,46 +10,50 @@ const CounsellorTopNav = ({ onMenuToggle }: Props) => {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm z-30 sticky top-0">
+    <header className="glass-header border-b border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] z-30 sticky top-0">
       <div className="flex items-center justify-between px-6 h-16">
         {/* Left */}
         <div className="flex items-center gap-4">
-          <button onClick={onMenuToggle}
-            className="md:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            aria-label="Toggle menu">
-            <Menu size={20} className="text-slate-600 dark:text-slate-400" />
+          <button
+            onClick={onMenuToggle}
+            className="md:hidden p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+            aria-label="Toggle navigation menu"
+          >
+            <Menu size={18} className="text-slate-600 dark:text-[#94A39A]" />
           </button>
           <div className="flex items-center gap-2.5">
-            <img src="/mindful-logo.png" alt="Mindful" className="w-8 h-8 rounded-xl object-cover" />
-            <span className="text-lg font-black text-slate-900 dark:text-white hidden md:block tracking-tight">
+            <span className="font-serif text-lg font-bold text-slate-800 dark:text-[#EDEDE8] tracking-tight hidden md:block">
               Mindful
             </span>
           </div>
           {/* Search */}
           <div className="relative hidden md:block">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#7A8A82]" />
             <input
               type="text"
-              placeholder="Search students, notes…"
-              className="pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full text-sm w-64 focus:outline-none focus:ring-2 focus:ring-teal-500/50 dark:text-slate-200 transition-all"
+              placeholder="Search students, clinical notes…"
+              className="pl-8 pr-4 py-1.5 bg-[#F8F7F4] dark:bg-[#18201D] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-full text-xs w-64 focus:outline-none focus:border-[#2E5A44] dark:text-[#EDEDE8] transition-colors"
             />
           </div>
         </div>
 
         {/* Right */}
-        <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-          <button onClick={toggleTheme}
-            className="p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full transition-colors"
-            aria-label="Toggle theme">
-            {theme === 'dark' ? <Sun size={20} className="text-amber-400" /> : <Moon size={20} />}
+        <div className="flex items-center gap-2 text-slate-500 dark:text-[#94A39A]">
+          <button
+            onClick={toggleTheme}
+            className="p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-full transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+            aria-label="Toggle color theme"
+          >
+            {theme === 'dark' ? <Sun size={17} className="text-[#C28E3A]" /> : <Moon size={17} />}
           </button>
-          {/* Notifications */}
+
           <NotificationPanel />
-          <div className="ml-2 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-            <div className="w-7 h-7 rounded-full bg-teal-600 flex items-center justify-center text-white text-xs font-bold">
+
+          <div className="ml-1 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8F7F4] dark:bg-[#18201D] border border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)]">
+            <div className="w-6 h-6 rounded-full bg-[#2E5A44]/15 dark:bg-[#528D6D]/20 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center text-[10px] font-bold">
               {user?.firstName?.[0] ?? 'C'}
             </div>
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-300 hidden sm:block">
+            <span className="text-xs font-semibold text-slate-700 dark:text-[#EDEDE8] hidden sm:block">
               Dr. {user?.lastName ?? user?.firstName}
             </span>
           </div>
