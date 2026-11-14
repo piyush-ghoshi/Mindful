@@ -5,33 +5,60 @@ import { dispatchGlobalToast } from '../context/ToastContext';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
 const API_TIMEOUT = parseInt(import.meta.env.VITE_API_TIMEOUT || '30000', 10);
 
-/** Token cache — set by AuthContext after every successful auth state change */
+/** Token cache — bound to active user UID to prevent cross-account token bleeding */
 let _cachedToken: string | null = null;
+let _cachedUserUid: string | null = null;
 let _tokenPromise: Promise<string | null> | null = null;
 
 /** Called by AuthContext whenever the user logs in or token refreshes */
-export function setAuthToken(token: string | null): void {
+export function setAuthToken(token: string | null, uid?: string | null): void {
   _cachedToken = token;
-  if (token) localStorage.setItem('firebase_id_token', token);
-  else localStorage.removeItem('firebase_id_token');
+  _cachedUserUid = uid ?? auth.currentUser?.uid ?? null;
+  if (token) {
+    localStorage.setItem('firebase_id_token', token);
+  } else {
+    _cachedUserUid = null;
+    localStorage.removeItem('firebase_id_token');
+  }
+}
+
+/** Explicitly purges all cached credentials upon user sign-out or account switch */
+export function clearAuthToken(): void {
+  _cachedToken = null;
+  _cachedUserUid = null;
+  _tokenPromise = null;
+  localStorage.removeItem('firebase_id_token');
 }
 
 async function getFreshToken(): Promise<string | null> {
-  if (_cachedToken) return _cachedToken;
+  const currentFbUser = auth.currentUser;
+  if (!currentFbUser) {
+    _cachedToken = null;
+    _cachedUserUid = null;
+    localStorage.removeItem('firebase_id_token');
+    return null;
+  }
+
+  // If valid token is cached for the CURRENT authenticated user, use it
+  if (_cachedToken && _cachedUserUid === currentFbUser.uid) {
+    return _cachedToken;
+  }
 
   if (!_tokenPromise) {
     _tokenPromise = (async () => {
       try {
         await auth.authStateReady();
-        if (auth.currentUser) {
-          const token = await auth.currentUser.getIdToken(false);
+        const activeUser = auth.currentUser;
+        if (activeUser) {
+          const token = await activeUser.getIdToken(false);
           _cachedToken = token;
+          _cachedUserUid = activeUser.uid;
           localStorage.setItem('firebase_id_token', token);
           return token;
         }
       } catch { /* fall through */ }
       finally { _tokenPromise = null; }
-      return localStorage.getItem('firebase_id_token');
+      return null;
     })();
   }
 
@@ -48,14 +75,6 @@ async function buildHeaders(contentType = 'application/json'): Promise<HeadersIn
     if (currentUser) {
       const role = localStorage.getItem(`mindful_role_${currentUser.uid}`) ?? 'STUDENT';
       headers['X-User-Role'] = role;
-    } else {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key?.startsWith('mindful_role_')) {
-          const role = localStorage.getItem(key);
-          if (role) { headers['X-User-Role'] = role; break; }
-        }
-      }
     }
   } catch { /* ignore */ }
 

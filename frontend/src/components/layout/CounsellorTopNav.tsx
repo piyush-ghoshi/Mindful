@@ -47,7 +47,7 @@ const CounsellorTopNav = ({ onMenuToggle }: Props) => {
             {theme === 'dark' ? <Sun size={17} className="text-[#C28E3A]" /> : <Moon size={17} />}
           </button>
 
-          <NotificationPanel />
+          <NotificationPanel key={user?.id || 'counsellor'} />
 
           <div className="ml-1 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8F7F4] dark:bg-[#18201D] border border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)]">
             <div className="w-6 h-6 rounded-full bg-[#2E5A44]/15 dark:bg-[#528D6D]/20 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center text-[10px] font-bold">

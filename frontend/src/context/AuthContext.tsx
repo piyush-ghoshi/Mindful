@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { firebaseAuthService } from '../services/firebaseAuthService';
-import { setAuthToken, apiClient } from '../services/api';
+import { setAuthToken, clearAuthToken, apiClient } from '../services/api';
 import type { AuthResponse, User } from '../types';
 
 /** Holds the pending Google user info while the profile-completion modal is open */
@@ -48,9 +48,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       try {
         setFirebaseUser(fbUser);
         if (fbUser) {
-          // Get a fresh token and inject it into the API client immediately
+          // Get a fresh token and inject it into the API client immediately, scoped to fbUser.uid
           const idToken = await fbUser.getIdToken(false);
-          setAuthToken(idToken);
+          setAuthToken(idToken, fbUser.uid);
 
           const displayName = fbUser.displayName ?? '';
           const [firstName = '', ...rest] = displayName.split(' ');
@@ -85,10 +85,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               console.warn('Could not fetch user profile from backend, using cached role:', e);
             });
         } else {
+          clearAuthToken();
           setUser(null);
           setLoading(false);
         }
       } catch (err) {
+        clearAuthToken();
         console.error('Auth state error:', err);
         setError('Failed to load user data');
         setLoading(false);
@@ -228,13 +230,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   /** User closed the modal — sign them out and clear pending state */
   const cancelGoogleSignUp = async () => {
     setPendingGoogleUser(null);
+    clearAuthToken();
     await firebaseAuthService.logout();
     setUser(null);
     setFirebaseUser(null);
   };
 
   const logout = async () => {
-    setAuthToken(null);
+    clearAuthToken();
     await firebaseAuthService.logout();
     setUser(null);
     setFirebaseUser(null);

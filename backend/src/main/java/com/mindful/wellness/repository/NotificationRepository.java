@@ -23,12 +23,25 @@ import java.util.UUID;
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
     /**
-     * Find all notifications for a user.
+     * Find all notifications for a user, newest first.
      * 
      * @param userId the user ID
      * @return list of notifications
      */
     List<Notification> findByUserId(UUID userId);
+
+    List<Notification> findByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    /**
+     * Mark all unread notifications as READ for a specific user.
+     *
+     * @param userId the user ID
+     * @return count of updated notifications
+     */
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query("UPDATE Notification n SET n.status = 'READ', n.readAt = CURRENT_TIMESTAMP WHERE n.userId = :userId AND n.status != 'READ'")
+    int markAllAsReadByUserId(@Param("userId") UUID userId);
 
     /**
      * Find all unread notifications for a user.

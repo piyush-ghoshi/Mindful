@@ -98,7 +98,7 @@ const TopNav = ({ onMenuToggle }: TopNavProps) => {
           </button>
 
           {/* Notifications */}
-          <NotificationPanel />
+          <NotificationPanel key={user?.id || 'guest'} />
 
           {/* Profile Dropdown */}
           <div className="relative" ref={dropRef}>

@@ -30,6 +30,12 @@ public class AuthUtil {
      * @throws IllegalArgumentException if the user cannot be found
      */
     public UUID getUserId(Authentication authentication) {
+        if (authentication == null) {
+            throw new IllegalArgumentException("No authentication context found");
+        }
+        if (authentication.getPrincipal() instanceof User user) {
+            return user.getId();
+        }
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found: " + email));
@@ -40,6 +46,12 @@ public class AuthUtil {
      * Return the full User entity for the currently authenticated user.
      */
     public User getUser(Authentication authentication) {
+        if (authentication == null) {
+            throw new IllegalArgumentException("No authentication context found");
+        }
+        if (authentication.getPrincipal() instanceof User user) {
+            return user;
+        }
         String email = authentication.getName();
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found: " + email));

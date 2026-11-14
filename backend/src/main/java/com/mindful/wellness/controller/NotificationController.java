@@ -102,6 +102,18 @@ public class NotificationController {
         }
     }
 
+    @PutMapping("/read-all")
+    public ResponseEntity<Void> markAllNotificationsAsRead(Authentication authentication) {
+        try {
+            UUID userId = authUtil.getUserId(authentication);
+            notificationService.markAllAsRead(userId);
+            return ResponseEntity.noContent().build();
+        } catch (Exception e) {
+            log.error("Error marking all notifications as read", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
     private NotificationDto convertToDto(Notification n) {
         return NotificationDto.builder()
                 .id(n.getId())

@@ -225,13 +225,23 @@ public class NotificationService {
     }
 
     /**
-     * Get all notifications for a user.
+     * Get all notifications for a user, newest first.
      * 
      * @param userId the user ID
      * @return list of notifications
      */
     public List<Notification> getUserNotifications(UUID userId) {
-        return notificationRepository.findByUserId(userId);
+        return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    /**
+     * Mark all unread notifications as read for a user.
+     *
+     * @param userId the user ID
+     */
+    @Transactional
+    public void markAllAsRead(UUID userId) {
+        notificationRepository.markAllAsReadByUserId(userId);
     }
 
     /**
