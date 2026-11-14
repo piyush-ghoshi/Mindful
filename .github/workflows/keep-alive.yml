@@ -1,0 +1,16 @@
+name: Keep Render Backend Warm
+
+on:
+  schedule:
+    # Run every 14 minutes to prevent Render free-tier instance from sleeping (15-min idle timeout)
+    - cron: '*/14 * * * *'
+  workflow_dispatch: # Allows manual triggering from the GitHub Actions tab
+
+jobs:
+  ping-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send keep-alive health check
+        run: |
+          echo "Pinging Mindful backend..."
+          curl -s -S --max-time 45 https://mindful-backend-ysue.onrender.com/api/health || echo "Backend ping completed"
