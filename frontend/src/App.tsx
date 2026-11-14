@@ -1,42 +1,51 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { isConfigValid } from './config/firebase';
 
-// ── Public pages ──────────────────────────────────────────────────────────────
-import LoginPage         from './pages/LoginPage';
-import RegisterPage      from './pages/RegisterPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import AboutPage         from './pages/AboutPage';
-import SuccessStoriesPage from './pages/SuccessStoriesPage';
-import CrisisSupportPage from './pages/CrisisSupportPage';
-
-// ── Student pages ─────────────────────────────────────────────────────────────
-import DashboardPage         from './pages/DashboardPage';
-import MoodJournalPage       from './pages/MoodJournalPage';
-import AppointmentsPage      from './pages/AppointmentsPage';
-import BookAppointmentPage   from './pages/BookAppointmentPage';
-import ResourcesPage         from './pages/ResourcesPage';
-import WellnessTrackerPage   from './pages/WellnessTrackerPage';
-import MessagesPage          from './pages/MessagesPage';
-import ForumPage             from './pages/ForumPage';
-import ProfilePage           from './pages/ProfilePage';
-import StudentProfileSetupPage from './pages/StudentProfileSetupPage';
-import MindBotPage           from './pages/MindBotPage';
-
-// ── Counsellor pages ──────────────────────────────────────────────────────────
-import CounsellorDashboardPage    from './pages/counsellor/CounsellorDashboardPage';
-import CounsellorAppointmentsPage from './pages/counsellor/CounsellorAppointmentsPage';
-import CounsellorStudentsPage     from './pages/counsellor/CounsellorStudentsPage';
-import CounsellorMessagesPage     from './pages/counsellor/CounsellorMessagesPage';
-import CounsellorNotesPage        from './pages/counsellor/CounsellorNotesPage';
-import CounsellorAvailabilityPage from './pages/counsellor/CounsellorAvailabilityPage';
-import CounsellorProfilePage      from './pages/counsellor/CounsellorProfilePage';
-
-// ── Layouts ───────────────────────────────────────────────────────────────────
+// ── Layouts (kept eager — they wrap every page) ──────────────────────────────
 import AppLayout          from './components/layout/AppLayout';
 import CounsellorLayout   from './components/layout/CounsellorLayout';
 import PublicLayout       from './components/layout/PublicLayout';
 import ProtectedRoute     from './components/ProtectedRoute';
+
+// ── PERF FIX: Lazy-load all pages for code-splitting ─────────────────────────
+// Public pages
+const LoginPage          = lazy(() => import('./pages/LoginPage'));
+const RegisterPage       = lazy(() => import('./pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const AboutPage          = lazy(() => import('./pages/AboutPage'));
+const SuccessStoriesPage = lazy(() => import('./pages/SuccessStoriesPage'));
+const CrisisSupportPage  = lazy(() => import('./pages/CrisisSupportPage'));
+
+// Student pages
+const DashboardPage          = lazy(() => import('./pages/DashboardPage'));
+const MoodJournalPage        = lazy(() => import('./pages/MoodJournalPage'));
+const AppointmentsPage       = lazy(() => import('./pages/AppointmentsPage'));
+const BookAppointmentPage    = lazy(() => import('./pages/BookAppointmentPage'));
+const ResourcesPage          = lazy(() => import('./pages/ResourcesPage'));
+const WellnessTrackerPage    = lazy(() => import('./pages/WellnessTrackerPage'));
+const MessagesPage           = lazy(() => import('./pages/MessagesPage'));
+const ForumPage              = lazy(() => import('./pages/ForumPage'));
+const ProfilePage            = lazy(() => import('./pages/ProfilePage'));
+const StudentProfileSetupPage = lazy(() => import('./pages/StudentProfileSetupPage'));
+const MindBotPage            = lazy(() => import('./pages/MindBotPage'));
+
+// Counsellor pages
+const CounsellorDashboardPage    = lazy(() => import('./pages/counsellor/CounsellorDashboardPage'));
+const CounsellorAppointmentsPage = lazy(() => import('./pages/counsellor/CounsellorAppointmentsPage'));
+const CounsellorStudentsPage     = lazy(() => import('./pages/counsellor/CounsellorStudentsPage'));
+const CounsellorMessagesPage     = lazy(() => import('./pages/counsellor/CounsellorMessagesPage'));
+const CounsellorNotesPage        = lazy(() => import('./pages/counsellor/CounsellorNotesPage'));
+const CounsellorAvailabilityPage = lazy(() => import('./pages/counsellor/CounsellorAvailabilityPage'));
+const CounsellorProfilePage      = lazy(() => import('./pages/counsellor/CounsellorProfilePage'));
+
+/** Lightweight spinner shown while a lazy page chunk loads */
+const PageSpinner = () => (
+  <div className="flex items-center justify-center min-h-[40vh]">
+    <div className="w-10 h-10 rounded-full border-4 border-teal-500 border-t-transparent animate-spin" />
+  </div>
+);
 
 const StudentRoute = ({ children }: { children: React.ReactNode }) => {
   const { user } = useAuth();
@@ -103,6 +112,7 @@ function App() {
   }
 
   return (
+    <Suspense fallback={<PageSpinner />}>
     <Routes>
       {/* ── Standalone auth pages (no layout) ── */}
       <Route path="/login"          element={<LoginPage />} />
@@ -167,6 +177,7 @@ function App() {
       {/* ── Catch-all ── */}
       <Route path="*" element={<RoleRedirect />} />
     </Routes>
+    </Suspense>
   );
 }
 

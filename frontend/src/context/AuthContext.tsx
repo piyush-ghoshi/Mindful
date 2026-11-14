@@ -55,37 +55,42 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           const displayName = fbUser.displayName ?? '';
           const [firstName = '', ...rest] = displayName.split(' ');
           const lastName = rest.join(' ');
-          let storedRole = localStorage.getItem(`mindful_role_${fbUser.uid}`) ?? 'STUDENT';
+          const cachedRole = localStorage.getItem(`mindful_role_${fbUser.uid}`) ?? 'STUDENT';
 
-          // Fetch profile from backend to sync role (essential if role updated in database directly)
-          try {
-            const profile = await apiClient.get<any>(`/users/${fbUser.uid}`);
-            if (profile && profile.role) {
-              storedRole = profile.role;
-            }
-          } catch (e) {
-            console.warn('Could not fetch user profile from backend, using local/default role:', e);
-          }
-          localStorage.setItem(`mindful_role_${fbUser.uid}`, storedRole);
-
+          // ── PERF FIX: Render UI immediately from Firebase + localStorage cache ──
           setUser({
             id: fbUser.uid,
             email: fbUser.email ?? '',
             firstName,
             lastName,
-            role: storedRole as User['role'],
+            role: cachedRole as User['role'],
             isEmailVerified: fbUser.emailVerified,
             isActive: true,
             profilePictureUrl: fbUser.photoURL ?? undefined,
             createdAt: fbUser.metadata.creationTime ?? new Date().toISOString(),
           });
+          setLoading(false); // Unblock UI immediately — no waiting for backend
+
+          // ── Background sync: fetch backend profile to update role if changed ──
+          apiClient.get<any>(`/users/${fbUser.uid}`)
+            .then((profile) => {
+              if (profile?.role && profile.role !== cachedRole) {
+                localStorage.setItem(`mindful_role_${fbUser.uid}`, profile.role);
+                setUser((prev) =>
+                  prev ? { ...prev, role: profile.role as User['role'] } : null
+                );
+              }
+            })
+            .catch((e) => {
+              console.warn('Could not fetch user profile from backend, using cached role:', e);
+            });
         } else {
           setUser(null);
+          setLoading(false);
         }
       } catch (err) {
         console.error('Auth state error:', err);
         setError('Failed to load user data');
-      } finally {
         setLoading(false);
       }
     });

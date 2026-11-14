@@ -133,6 +133,8 @@ const LoginPage = () => {
                     <img 
                       src="/stressed_student.png" 
                       alt="Stressed student showing overwhelm, anxiety, and mental conditions" 
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent flex flex-col justify-end p-2.5">
@@ -168,6 +170,8 @@ const LoginPage = () => {
                     <img 
                       src="/happy_student.png" 
                       alt="Happy, satisfied, and peaceful student" 
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-emerald-950/30 to-transparent flex flex-col justify-end p-2.5">

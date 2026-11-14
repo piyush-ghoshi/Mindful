@@ -14,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -153,11 +152,10 @@ public class FirebaseTokenFilter extends OncePerRequestFilter {
                 userRepository.save(user);
             }
 
-            // Load full UserDetails (includes authorities)
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-
+            // ── PERF FIX: User entity already implements UserDetails — no need for
+            //    a second DB query via userDetailsService.loadUserByUsername(email) ──
             UsernamePasswordAuthenticationToken auth =
-                    new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                    new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
             auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(auth);
 

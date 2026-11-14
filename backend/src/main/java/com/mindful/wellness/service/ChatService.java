@@ -36,7 +36,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@Transactional
 public class ChatService {
 
     private final ChatSessionRepository sessionRepo;
@@ -105,6 +104,7 @@ public class ChatService {
      * Start a new chat session.
      * Enforces daily message rate limits before creating.
      */
+    @Transactional
     public ChatSessionDto startSession(UUID userId, String sessionType) {
         LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
 
@@ -148,6 +148,7 @@ public class ChatService {
     /**
      * End the current active chat session for a user.
      */
+    @Transactional
     public void endActiveSession(UUID userId) {
         sessionRepo.findByUserIdAndIsActiveTrue(userId).ifPresent(this::endSession);
     }
@@ -338,6 +339,7 @@ public class ChatService {
     /**
      * Generate the mental health report for a completed assessment session.
      */
+    @Transactional
     public MentalHealthReportDto generateReport(UUID userId, UUID sessionId) {
         ChatSession session = sessionRepo.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("Session not found"));

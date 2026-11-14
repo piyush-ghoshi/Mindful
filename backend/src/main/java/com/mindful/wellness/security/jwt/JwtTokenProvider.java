@@ -36,6 +36,19 @@ public class JwtTokenProvider {
     @Value("${jwt.refresh-expiration:604800000}")
     private long jwtRefreshExpirationMs;
 
+    private volatile SecretKey cachedKey;
+
+    private SecretKey getSigningKey() {
+        if (cachedKey == null) {
+            synchronized (this) {
+                if (cachedKey == null && jwtSecret != null && !jwtSecret.isBlank()) {
+                    cachedKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+        }
+        return cachedKey;
+    }
+
     /**
      * Generate JWT token from authentication object.
      * 
@@ -47,7 +60,7 @@ public class JwtTokenProvider {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
-        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        SecretKey key = getSigningKey();
 
         return Jwts.builder()
                 .subject(username)
@@ -67,7 +80,7 @@ public class JwtTokenProvider {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
-        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        SecretKey key = getSigningKey();
 
         return Jwts.builder()
                 .subject(username)
@@ -87,7 +100,7 @@ public class JwtTokenProvider {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtRefreshExpirationMs);
 
-        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        SecretKey key = getSigningKey();
 
         return Jwts.builder()
                 .subject(username)
@@ -105,7 +118,7 @@ public class JwtTokenProvider {
      * @return the username encoded in the token
      */
     public String getUsernameFromToken(String token) {
-        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        SecretKey key = getSigningKey();
         
         Claims claims = Jwts.parser()
                 .verifyWith(key)
@@ -123,8 +136,12 @@ public class JwtTokenProvider {
      * @return true if token is valid, false otherwise
      */
     public boolean validateToken(String token) {
+        if (token == null || token.startsWith("eyJhbGciOiJSUzI1Ni")) {
+            // PERF FIX: Firebase ID tokens are RS256; skip local HMAC check to avoid throwing UnsupportedJwtException
+            return false;
+        }
         try {
-            SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+            SecretKey key = getSigningKey();
             
             Jwts.parser()
                     .verifyWith(key)
@@ -154,7 +171,7 @@ public class JwtTokenProvider {
      * @return the expiration date
      */
     public Date getExpirationDateFromToken(String token) {
-        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        SecretKey key = getSigningKey();
         
         Claims claims = Jwts.parser()
                 .verifyWith(key)

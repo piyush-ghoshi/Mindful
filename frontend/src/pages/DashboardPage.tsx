@@ -43,30 +43,38 @@ const DashboardPage = () => {
 
   useEffect(() => {
     if (!authReady) return;
-    // Fetch upcoming appointment
-    apiClient.get<Appointment[]>('/appointments/upcoming')
-      .then(res => {
-        const list = Array.isArray(res) ? res : (res as { content?: Appointment[] }).content ?? [];
+
+    // Parallelize dashboard data fetches with Promise.allSettled
+    Promise.allSettled([
+      apiClient.get<Appointment[]>('/appointments/upcoming'),
+      apiClient.get<Appointment[]>('/appointments?status=COMPLETED'),
+      apiClient.get<{ totalEntries?: number }>('/mood/stats?days=7'),
+    ]).then(([upcomingRes, completedRes, moodRes]) => {
+      // 1. Process upcoming appointment
+      if (upcomingRes.status === 'fulfilled') {
+        const list = Array.isArray(upcomingRes.value)
+          ? upcomingRes.value
+          : (upcomingRes.value as { content?: Appointment[] }).content ?? [];
         const upcoming = list.filter(a => a.status !== 'CANCELLED').sort(
           (a, b) => new Date(a.scheduledStartTime).getTime() - new Date(b.scheduledStartTime).getTime()
         );
         setNextAppt(upcoming[0] ?? null);
-      })
-      .catch(() => {})
-      .finally(() => setLoadingAppt(false));
+      }
+      setLoadingAppt(false);
 
-    // Fetch all appointments to count completed sessions
-    apiClient.get<Appointment[]>('/appointments')
-      .then(res => {
-        const list = Array.isArray(res) ? res : (res as { content?: Appointment[] }).content ?? [];
-        setCompletedSessions(list.filter(a => a.status === 'COMPLETED').length);
-      })
-      .catch(() => {});
+      // 2. Process completed sessions count
+      if (completedRes.status === 'fulfilled') {
+        const list = Array.isArray(completedRes.value)
+          ? completedRes.value
+          : (completedRes.value as { content?: Appointment[] }).content ?? [];
+        setCompletedSessions(list.length);
+      }
 
-    // Fetch mood stats for streak (entries in last 7 days = streak proxy)
-    apiClient.get<{ totalEntries?: number }>('/mood/stats?days=7')
-      .then(res => setMoodStreak(res.totalEntries ?? 0))
-      .catch(() => {});
+      // 3. Process mood streak
+      if (moodRes.status === 'fulfilled') {
+        setMoodStreak(moodRes.value?.totalEntries ?? 0);
+      }
+    });
   }, [authReady]);
 
   const fmtAppt = (iso: string) => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });

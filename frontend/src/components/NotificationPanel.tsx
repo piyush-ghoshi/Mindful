@@ -43,6 +43,10 @@ const NotificationPanel = () => {
   const panelRef = useRef<HTMLDivElement>(null);
 
   const unreadCount = notifications.filter(n => n.status !== 'READ').length;
+  const unreadCountRef = useRef(unreadCount);
+  useEffect(() => {
+    unreadCountRef.current = unreadCount;
+  }, [unreadCount]);
 
   // Close on outside click
   useEffect(() => {
@@ -78,18 +82,28 @@ const NotificationPanel = () => {
     if (open) fetchNotifications();
   }, [open, fetchNotifications]);
 
-  // Poll unread count every 60s
+  // Poll unread count periodically only when document is visible
   useEffect(() => {
-    const interval = setInterval(async () => {
+    const checkCount = async () => {
+      if (document.hidden) return; // Don't poll when tab is backgrounded
       try {
         const count = await apiClient.get<number>('/notifications/unread/count');
-        if (typeof count === 'number' && count > unreadCount) {
+        if (typeof count === 'number' && count > unreadCountRef.current) {
           fetchNotifications();
         }
       } catch { /* ignore */ }
-    }, 60000);
-    return () => clearInterval(interval);
-  }, [unreadCount, fetchNotifications]);
+    };
+
+    // Check once on mount after a short delay
+    const initialTimer = setTimeout(checkCount, 3000);
+    // Poll every 90 seconds (reduced frequency to prevent backend request storms)
+    const interval = setInterval(checkCount, 90000);
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, [fetchNotifications]);
 
   const markAsRead = async (id: string) => {
     try {

@@ -455,6 +455,51 @@ public class AppointmentService {
     }
 
     /**
+     * Batch convert Appointment entities to AppointmentDto list to eliminate N+1 queries.
+     * Executes a single batch query for all required User entities.
+     */
+    public List<AppointmentDto> convertToDtoList(List<Appointment> appointments) {
+        if (appointments == null || appointments.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+
+        java.util.Set<UUID> userIds = new java.util.HashSet<>();
+        for (Appointment a : appointments) {
+            if (a.getStudentId() != null) userIds.add(a.getStudentId());
+            if (a.getCounsellorId() != null) userIds.add(a.getCounsellorId());
+        }
+
+        java.util.Map<UUID, User> userMap = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, java.util.function.Function.identity(), (u1, u2) -> u1));
+
+        return appointments.stream().map(a -> {
+            User student = a.getStudentId() != null ? userMap.get(a.getStudentId()) : null;
+            User counsellor = a.getCounsellorId() != null ? userMap.get(a.getCounsellorId()) : null;
+
+            return AppointmentDto.builder()
+                    .id(a.getId())
+                    .studentId(a.getStudentId())
+                    .counsellorId(a.getCounsellorId())
+                    .scheduledStartTime(a.getScheduledStartTime())
+                    .scheduledEndTime(a.getScheduledEndTime())
+                    .status(a.getStatus().toString())
+                    .appointmentType(a.getAppointmentType())
+                    .reason(a.getReason())
+                    .studentNotes(a.getStudentNotes())
+                    .counsellorNotes(a.getCounsellorNotes())
+                    .cancelledBy(a.getCancelledBy())
+                    .cancellationReason(a.getCancellationReason())
+                    .createdAt(a.getCreatedAt())
+                    .updatedAt(a.getUpdatedAt())
+                    .completedAt(a.getCompletedAt())
+                    .studentName(student != null ? student.getFirstName() + " " + student.getLastName() : null)
+                    .counsellorName(counsellor != null ? counsellor.getFirstName() + " " + counsellor.getLastName() : null)
+                    .counsellorEmail(counsellor != null ? counsellor.getEmail() : null)
+                    .build();
+        }).collect(Collectors.toList());
+    }
+
+    /**
      * Convert Appointment entity to AppointmentDto.
      * 
      * @param appointment the appointment entity

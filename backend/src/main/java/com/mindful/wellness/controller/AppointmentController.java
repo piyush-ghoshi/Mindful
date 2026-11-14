@@ -54,9 +54,7 @@ public class AppointmentController {
                 appointments = appointmentService.getStudentAppointments(userId, appointmentStatus);
             }
 
-            return ResponseEntity.ok(appointments.stream()
-                    .map(appointmentService::convertToDto)
-                    .collect(Collectors.toList()));
+            return ResponseEntity.ok(appointmentService.convertToDtoList(appointments));
         } catch (Exception e) {
             log.error("Error retrieving appointments", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -194,8 +192,8 @@ public class AppointmentController {
     public ResponseEntity<List<AppointmentDto>> getUpcomingAppointments(Authentication authentication) {
         try {
             UUID userId = authUtil.getUserId(authentication);
-            return ResponseEntity.ok(appointmentService.getUpcomingAppointments(userId)
-                    .stream().map(appointmentService::convertToDto).collect(Collectors.toList()));
+            return ResponseEntity.ok(appointmentService.convertToDtoList(
+                    appointmentService.getUpcomingAppointments(userId)));
         } catch (Exception e) {
             log.error("Error retrieving upcoming appointments", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
