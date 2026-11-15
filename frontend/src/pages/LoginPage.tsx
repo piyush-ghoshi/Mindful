@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, Shield, Heart, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Shield, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import GoogleProfileModal from '../components/GoogleProfileModal';
+import MindfulLogo from '../components/MindfulLogo';
 
 const GoogleIcon = () => (
   <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -82,14 +83,7 @@ const LoginPage = () => {
         {/* Left Side: Editorial Mindfulness Story */}
         <div className="hidden lg:flex w-1/2 flex-col justify-between p-16 border-r border-[rgba(255,255,255,0.06)] relative overflow-hidden bg-[#141C19]">
           {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#222B27] flex items-center justify-center text-[#528D6D]">
-              <Heart size={20} className="fill-[#528D6D]/30" />
-            </div>
-            <span className="font-serif text-2xl font-bold tracking-tight text-[#EDEDE8]">
-              Mindful
-            </span>
-          </div>
+          <MindfulLogo size="lg" showText />
 
           {/* Calming Narrative */}
           <div className="space-y-6 max-w-md">
@@ -136,13 +130,8 @@ const LoginPage = () => {
         <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 relative">
           <div className="w-full max-w-md space-y-6">
             {/* Mobile Header */}
-            <div className="flex items-center gap-2.5 mb-2 lg:hidden">
-              <div className="w-8 h-8 rounded-lg bg-[#222B27] flex items-center justify-center text-[#528D6D]">
-                <Heart size={16} className="fill-[#528D6D]/30" />
-              </div>
-              <span className="font-serif text-xl font-bold tracking-tight text-[#EDEDE8]">
-                Mindful
-              </span>
+            <div className="mb-2 lg:hidden">
+              <MindfulLogo size="md" showText />
             </div>
 
             <div className="space-y-1.5">

@@ -2,9 +2,10 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Bot, BookOpen, CalendarCheck, Library,
   MessageSquare, TrendingUp, Settings, LogOut, AlertTriangle,
-  Users, User, Heart,
+  Users, User,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import MindfulLogo from '../MindfulLogo';
 
 interface SidebarProps {
   open: boolean;
@@ -45,18 +46,8 @@ const Sidebar = ({ open, onClose }: SidebarProps) => {
     >
       <div className="flex flex-col h-full p-4 gap-1">
         {/* Brand */}
-        <div className="flex items-center gap-3 px-3 py-3 mb-2">
-          <div className="w-9 h-9 rounded-xl bg-[#EBF2ED] dark:bg-[#222B27] flex items-center justify-center text-[#2E5A44] dark:text-[#528D6D] flex-shrink-0">
-            <Heart size={20} className="fill-[#2E5A44]/20 dark:fill-[#528D6D]/30" />
-          </div>
-          <div>
-            <span className="font-serif text-lg font-bold tracking-tight text-[#1C2420] dark:text-[#EDEDE8]">
-              Mindful
-            </span>
-            <p className="text-[11px] text-[#8E9E96] dark:text-[#586860] uppercase tracking-wider font-medium">
-              Student Sanctuary
-            </p>
-          </div>
+        <div className="px-3 py-3 mb-2">
+          <MindfulLogo size="lg" showText subtitle="Student Sanctuary" />
         </div>
 
         {/* Main Navigation */}

@@ -1,9 +1,10 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, Sun, Moon, LogOut, Heart } from 'lucide-react';
+import { Menu, X, Sun, Moon, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import ErrorBoundary from '../common/ErrorBoundary';
+import MindfulLogo from '../MindfulLogo';
 
 const publicNav = [
   { to: '/about',           label: 'About Us' },
@@ -31,13 +32,8 @@ const PublicLayout = () => {
       <header className="sticky top-0 z-40 glass-header">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           {/* Brand */}
-          <Link to={isAuthenticated ? dashPath : '/'} className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-xl bg-[#EBF2ED] dark:bg-[#222B27] flex items-center justify-center text-[#2E5A44] dark:text-[#528D6D] group-hover:scale-105 transition-transform duration-300">
-              <Heart size={18} className="fill-[#2E5A44]/20 dark:fill-[#528D6D]/30" />
-            </div>
-            <span className="font-serif text-xl font-bold tracking-tight text-[#1C2420] dark:text-[#EDEDE8]">
-              Mindful
-            </span>
+          <Link to={isAuthenticated ? dashPath : '/'} className="group">
+            <MindfulLogo size="md" showText />
           </Link>
 
           {/* Desktop Navigation */}

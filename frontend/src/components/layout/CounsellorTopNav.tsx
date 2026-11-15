@@ -2,6 +2,7 @@ import { Menu, Search, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import NotificationPanel from '../NotificationPanel';
+import MindfulLogo from '../MindfulLogo';
 
 interface Props { onMenuToggle: () => void; }
 
@@ -21,10 +22,8 @@ const CounsellorTopNav = ({ onMenuToggle }: Props) => {
           >
             <Menu size={18} className="text-slate-600 dark:text-[#94A39A]" />
           </button>
-          <div className="flex items-center gap-2.5">
-            <span className="font-serif text-lg font-bold text-slate-800 dark:text-[#EDEDE8] tracking-tight hidden md:block">
-              Mindful
-            </span>
+          <div className="hidden md:flex items-center">
+            <MindfulLogo size="sm" showText />
           </div>
           {/* Search */}
           <div className="relative hidden md:block">

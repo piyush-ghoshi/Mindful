@@ -1,9 +1,10 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, CalendarCheck, MessageSquare,
-  Users, FileText, Settings, LogOut, Plus, Stethoscope, Heart,
+  Users, FileText, Settings, LogOut, Plus, Stethoscope,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import MindfulLogo from '../MindfulLogo';
 
 interface Props { open: boolean; onClose: () => void; }
 
@@ -33,14 +34,8 @@ const CounsellorSidebar = ({ open, onClose }: Props) => {
       ${open ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
     `}>
       {/* Brand */}
-      <div className="px-6 py-5 flex items-center gap-3 border-b border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)]">
-        <div className="w-9 h-9 rounded-xl bg-[#2E5A44]/15 dark:bg-[#528D6D]/20 text-[#2E5A44] dark:text-[#528D6D] flex items-center justify-center flex-shrink-0">
-          <Heart size={18} className="fill-[#2E5A44]/30" />
-        </div>
-        <div>
-          <h1 className="text-base font-serif font-bold text-slate-800 dark:text-[#EDEDE8] leading-tight">Mindful</h1>
-          <p className="text-[#94A39A] text-[11px]">Practitioner Portal</p>
-        </div>
+      <div className="px-6 py-5 border-b border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)]">
+        <MindfulLogo size="lg" showText subtitle="Practitioner Portal" />
       </div>
 
       {/* Nav */}

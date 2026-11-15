@@ -1,9 +1,10 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Menu, Sun, Moon, ChevronDown, User, Settings, LogOut, Heart } from 'lucide-react';
+import { Menu, Sun, Moon, ChevronDown, User, Settings, LogOut } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import NotificationPanel from '../NotificationPanel';
+import MindfulLogo from '../MindfulLogo';
 
 interface TopNavProps {
   onMenuToggle: () => void;
@@ -56,13 +57,8 @@ const TopNav = ({ onMenuToggle }: TopNavProps) => {
             <Menu size={20} />
           </button>
 
-          <Link to="/dashboard" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-xl bg-[#EBF2ED] dark:bg-[#222B27] flex items-center justify-center text-[#2E5A44] dark:text-[#528D6D] group-hover:scale-105 transition-transform duration-300">
-              <Heart size={18} className="fill-[#2E5A44]/20 dark:fill-[#528D6D]/30" />
-            </div>
-            <span className="font-serif text-xl font-bold tracking-tight text-[#1C2420] dark:text-[#EDEDE8]">
-              Mindful
-            </span>
+          <Link to="/dashboard" className="group">
+            <MindfulLogo size="md" showText />
           </Link>
         </div>
 

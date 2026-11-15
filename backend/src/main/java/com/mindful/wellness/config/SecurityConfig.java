@@ -87,6 +87,8 @@ public class SecurityConfig {
                         originsList.add("https://mindful-umber.vercel.app");
                     }
                     corsConfig.setAllowedOrigins(originsList);
+                    // Dynamically allow all Vercel deployment subdomains (e.g. mindful.vercel.app, mindful-wellness.vercel.app)
+                    corsConfig.addAllowedOriginPattern("https://*.vercel.app");
                     corsConfig.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
                     corsConfig.setAllowedHeaders(java.util.List.of("*"));
                     corsConfig.setAllowCredentials(true);
