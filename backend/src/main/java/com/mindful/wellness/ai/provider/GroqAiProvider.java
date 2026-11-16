@@ -255,7 +255,15 @@ public class GroqAiProvider implements AiProvider {
 
                 String responseBody = response.body().string();
                 JsonNode root = objectMapper.readTree(responseBody);
-                return root.path("choices").get(0).path("message").path("content").asText();
+                JsonNode choices = root.path("choices");
+                if (choices.isArray() && !choices.isEmpty()) {
+                    JsonNode msgNode = choices.get(0).path("message").path("content");
+                    if (!msgNode.isMissingNode()) {
+                        return msgNode.asText();
+                    }
+                }
+                log.warn("Groq returned unexpected response structure: {}", responseBody);
+                return null;
             }
 
         } catch (Exception e) {

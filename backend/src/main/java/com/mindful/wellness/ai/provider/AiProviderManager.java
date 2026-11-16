@@ -12,60 +12,87 @@ import java.util.List;
  * Provider Manager coordinating AI execution, provider selection, and graceful failover.
  *
  * Implements resilient multi-tier execution:
- * 1. Primary: Groq AI Provider (high-speed Llama-3.1 inference)
- * 2. Secondary/Fallback: Clinically sound rule-based companion provider
+ * 1. Tier 1: Groq AI Provider (high-speed Llama-3.1 inference)
+ * 2. Tier 2: Google Gemini AI Provider (Gemini 1.5 Flash / 2.0 Flash)
+ * 3. Tier 3: Intelligent, context-aware rule-based clinical fallback provider
  */
 @Slf4j
 @Service
 public class AiProviderManager {
 
-    private final AiProvider primaryProvider;
+    private final AiProvider groqProvider;
+    private final AiProvider geminiProvider;
     private final AiProvider fallbackProvider;
 
     public AiProviderManager(
-            @Qualifier("groqAiProvider") AiProvider primaryProvider,
+            @Qualifier("groqAiProvider") AiProvider groqProvider,
+            @Qualifier("geminiAiProvider") AiProvider geminiProvider,
             @Qualifier("fallbackCompanionProvider") AiProvider fallbackProvider) {
-        this.primaryProvider = primaryProvider;
+        this.groqProvider = groqProvider;
+        this.geminiProvider = geminiProvider;
         this.fallbackProvider = fallbackProvider;
     }
 
     /**
-     * Generate companion response with automatic failover.
+     * Generate companion response with automatic multi-tier failover.
      */
     public String generateCompanionReply(ConversationContext context) {
-        if (primaryProvider.isAvailable()) {
+        // Tier 1: Groq
+        if (groqProvider.isAvailable()) {
             try {
-                String reply = primaryProvider.generateCompanionReply(context);
+                String reply = groqProvider.generateCompanionReply(context);
                 if (reply != null && !reply.isBlank()) {
-                    log.debug("Companion reply generated via {}", primaryProvider.getProviderName());
+                    log.debug("Companion reply generated via {}", groqProvider.getProviderName());
                     return reply;
                 }
-                log.warn("{} returned empty response. Failing over to {}",
-                        primaryProvider.getProviderName(), fallbackProvider.getProviderName());
+                log.warn("{} returned empty response. Failing over...", groqProvider.getProviderName());
             } catch (Exception e) {
-                log.error("{} execution error: {}. Failing over to {}",
-                        primaryProvider.getProviderName(), e.getMessage(), fallbackProvider.getProviderName());
+                log.error("{} error: {}. Failing over...", groqProvider.getProviderName(), e.getMessage());
             }
-        } else {
-            log.info("{} is not configured/available. Using {}",
-                    primaryProvider.getProviderName(), fallbackProvider.getProviderName());
         }
 
+        // Tier 2: Gemini
+        if (geminiProvider.isAvailable()) {
+            try {
+                String reply = geminiProvider.generateCompanionReply(context);
+                if (reply != null && !reply.isBlank()) {
+                    log.debug("Companion reply generated via {}", geminiProvider.getProviderName());
+                    return reply;
+                }
+                log.warn("{} returned empty response. Failing over...", geminiProvider.getProviderName());
+            } catch (Exception e) {
+                log.error("{} error: {}. Failing over...", geminiProvider.getProviderName(), e.getMessage());
+            }
+        }
+
+        // Tier 3: Intelligent Clinical Fallback
+        log.info("Using intelligent fallback provider: {}", fallbackProvider.getProviderName());
         return fallbackProvider.generateCompanionReply(context);
     }
 
     /**
-     * Analyze mood with automatic failover.
+     * Analyze mood with automatic multi-tier failover.
      */
     public MoodAnalysisResult analyzeMood(String messageContent, List<String> conversationContext) {
-        if (primaryProvider.isAvailable()) {
+        if (groqProvider.isAvailable()) {
             try {
-                MoodAnalysisResult result = primaryProvider.analyzeMood(messageContent, conversationContext);
+                MoodAnalysisResult result = groqProvider.analyzeMood(messageContent, conversationContext);
                 if (result != null && result.getMood() != null) {
                     return result;
                 }
             } catch (Exception e) {
-                log.warn("{} mood analysis failed: {}. Using fallback", primaryProvider.getProviderName(), e.getMessage());
+                log.warn("{} mood analysis failed: {}. Trying next provider", groqProvider.getProviderName(), e.getMessage());
+            }
+        }
+
+        if (geminiProvider.isAvailable()) {
+            try {
+                MoodAnalysisResult result = geminiProvider.analyzeMood(messageContent, conversationContext);
+                if (result != null && result.getMood() != null) {
+                    return result;
+                }
+            } catch (Exception e) {
+                log.warn("{} mood analysis failed: {}. Trying fallback", geminiProvider.getProviderName(), e.getMessage());
             }
         }
 
@@ -73,17 +100,28 @@ public class AiProviderManager {
     }
 
     /**
-     * Generate clinical report JSON with automatic failover.
+     * Generate clinical report JSON with automatic multi-tier failover.
      */
     public String generateReportJson(String userName, String conversationSummary, String detectedSeverity) {
-        if (primaryProvider.isAvailable()) {
+        if (groqProvider.isAvailable()) {
             try {
-                String json = primaryProvider.generateReportJson(userName, conversationSummary, detectedSeverity);
+                String json = groqProvider.generateReportJson(userName, conversationSummary, detectedSeverity);
                 if (json != null && !json.isBlank() && json.contains("{")) {
                     return json;
                 }
             } catch (Exception e) {
-                log.warn("{} report generation failed: {}. Using fallback", primaryProvider.getProviderName(), e.getMessage());
+                log.warn("{} report generation failed: {}. Trying next provider", groqProvider.getProviderName(), e.getMessage());
+            }
+        }
+
+        if (geminiProvider.isAvailable()) {
+            try {
+                String json = geminiProvider.generateReportJson(userName, conversationSummary, detectedSeverity);
+                if (json != null && !json.isBlank() && json.contains("{")) {
+                    return json;
+                }
+            } catch (Exception e) {
+                log.warn("{} report generation failed: {}. Trying fallback", geminiProvider.getProviderName(), e.getMessage());
             }
         }
 
@@ -91,6 +129,8 @@ public class AiProviderManager {
     }
 
     public String getActivePrimaryProviderName() {
-        return primaryProvider.isAvailable() ? primaryProvider.getProviderName() : "None (Fallback Active)";
+        if (groqProvider.isAvailable()) return groqProvider.getProviderName();
+        if (geminiProvider.isAvailable()) return geminiProvider.getProviderName();
+        return "Intelligent Conversational Engine (Offline/Fallback)";
     }
 }
