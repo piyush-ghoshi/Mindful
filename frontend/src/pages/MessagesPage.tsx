@@ -2,40 +2,17 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   MessageSquare, Send, ArrowLeft, Loader2, Search,
-  Trash2, Smile, Check, CheckCheck, X,
+  Trash2, Smile, Check, CheckCheck, X, RefreshCw,
 } from 'lucide-react';
 import { messagingService, type ConversationDto, type MessageDto } from '../services/messagingService';
 import { apiClient } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useAuthReady } from '../hooks/useAuthReady';
 import { appointmentService } from '../services/appointmentService';
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-const timeAgo = (iso: string) => {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  if (hrs < 48) return 'Yesterday';
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-};
-
-const formatTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-
-const getDateGroup = (iso: string) => {
-  const d = new Date(iso);
-  const now = new Date();
-  if (d.toDateString() === now.toDateString()) return 'Today';
-  const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
-  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-};
+import { formatServerTime, timeAgo, getDateGroup } from '../utils/dateUtils';
 
 const initials = (name: string) =>
-  name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+  name.split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || '?';
 
 const QUICK_EMOJIS = ['🌿', '🙏', '👍', '🤍', '✨'];
 
@@ -68,6 +45,7 @@ const MessagesPage = () => {
   const [newMessage, setNewMessage] = useState('');
   const [loadingConvs, setLoadingConvs] = useState(true);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -143,18 +121,39 @@ const MessagesPage = () => {
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
 
-  useEffect(() => {
-    if (!activeConv) return;
-    if (activeConv.id.startsWith('temp-') || activeConv.id.startsWith('booked-')) {
+  const fetchActiveMessages = useCallback(async (conv: ConversationDto, silent = false) => {
+    if (conv.id.startsWith('temp-') || conv.id.startsWith('booked-')) {
       setMessages([]);
       return;
     }
-    setLoadingMsgs(true);
-    messagingService.getMessages(activeConv.id)
-      .then(page => setMessages([...page.content].reverse()))
-      .catch(() => setError('Could not load messages.'))
-      .finally(() => setLoadingMsgs(false));
-  }, [activeConv]);
+    if (!silent) setLoadingMsgs(true);
+    else setRefreshing(true);
+
+    try {
+      const page = await messagingService.getMessages(conv.id, 0, 50);
+      setMessages([...page.content].reverse());
+      setConversations(prev => prev.map(c => c.id === conv.id ? { ...c, unreadCount: 0 } : c));
+    } catch {
+      if (!silent) setError('Could not load messages.');
+    } finally {
+      setLoadingMsgs(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeConv) return;
+    fetchActiveMessages(activeConv, false);
+
+    // Poll every 10s while thread is open and tab is visible
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        fetchActiveMessages(activeConv, true);
+      }
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [activeConv?.id, fetchActiveMessages]);
 
   const handleSend = async () => {
     if (!newMessage.trim() || !activeConv || sending) return;
@@ -223,12 +222,15 @@ const MessagesPage = () => {
     return groups;
   };
 
+  const getOtherRoleLabel = (role?: string | null) =>
+    role === 'COUNSELLOR' ? 'Counsellor' : role === 'ADMIN' ? 'Admin' : 'Student';
+
   return (
     <div className="h-[calc(100vh-85px)] flex flex-col">
       {error && (
         <div className="mb-3 p-3 rounded-xl bg-[#B35638]/10 border border-[#B35638]/20 text-[#B35638] text-xs flex justify-between items-center">
           <span>{error}</span>
-          <button onClick={() => setError('')} className="p-1"><X size={13} /></button>
+          <button onClick={() => setError('')} className="p-1" aria-label="Dismiss error"><X size={13} /></button>
         </div>
       )}
 
@@ -240,7 +242,6 @@ const MessagesPage = () => {
           <div className="p-4 border-b border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)]">
             <h1 className="text-lg font-serif font-bold text-slate-800 dark:text-[#EDEDE8]">Encrypted Messages</h1>
             <p className="text-[11px] text-slate-500 dark:text-[#94A39A] mt-0.5">Private communication with your counsellors</p>
-            {/* Search */}
             <div className="relative mt-3">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
@@ -293,6 +294,12 @@ const MessagesPage = () => {
                       </p>
                     </div>
 
+                    {conv.unreadCount > 0 && (
+                      <span className="w-5 h-5 rounded-full bg-[#B35638] text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+                        {conv.unreadCount}
+                      </span>
+                    )}
+
                     <button
                       onClick={e => { e.stopPropagation(); setShowDeleteConfirm(conv.id); }}
                       className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-[#B35638] transition-opacity"
@@ -341,6 +348,15 @@ const MessagesPage = () => {
                     </p>
                   </div>
                 </div>
+                <button
+                  onClick={() => fetchActiveMessages(activeConv, true)}
+                  disabled={refreshing}
+                  className="p-2 rounded-lg text-slate-400 hover:text-[#2E5A44] dark:hover:text-[#528D6D] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                  title="Refresh messages"
+                  aria-label="Refresh messages"
+                >
+                  <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+                </button>
               </div>
 
               {/* Messages area */}
@@ -364,20 +380,45 @@ const MessagesPage = () => {
                         </span>
                         <div className="flex-1 h-px bg-[rgba(0,0,0,0.06)] dark:bg-[rgba(255,255,255,0.06)]" />
                       </div>
-                      {msgs.map(msg => {
-                        const isMine = msg.senderId === user?.id;
+                      {msgs.map((msg, i) => {
+                        const isMine = msg.senderId === user?.id || (!!activeConv.otherUserId && msg.senderId !== activeConv.otherUserId);
+                        const prevMsg = i > 0 ? msgs[i - 1] : null;
+                        const prevIsMine = prevMsg
+                          ? (prevMsg.senderId === user?.id || (!!activeConv.otherUserId && prevMsg.senderId !== activeConv.otherUserId))
+                          : null;
+                        const showSenderHeader = prevMsg === null || prevIsMine !== isMine;
+                        const senderDisplayName = msg.senderName || activeConv.otherUserName;
+                        const senderRoleLabel = getOtherRoleLabel(msg.senderRole ?? activeConv.otherUserRole);
+
                         return (
-                          <div key={msg.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-1`}>
+                          <div key={msg.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'} ${showSenderHeader ? 'mt-3' : 'mt-1'}`}>
+                            {!isMine && (
+                              <div className="w-7 flex-shrink-0 mr-2 mt-5">
+                                {showSenderHeader && <Avatar name={senderDisplayName} size="sm" />}
+                              </div>
+                            )}
                             <div className={`max-w-[75%] flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
-                              <div className={`rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                              {showSenderHeader && (
+                                <div className={`flex items-center gap-1.5 mb-1 px-1 ${isMine ? 'flex-row-reverse' : ''}`}>
+                                  <span className="text-[11px] font-semibold text-slate-700 dark:text-[#EDEDE8]">
+                                    {isMine ? 'You' : senderDisplayName}
+                                  </span>
+                                  {!isMine && (
+                                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#2E5A44]/10 dark:bg-[#528D6D]/15 text-[#2E5A44] dark:text-[#528D6D] font-semibold uppercase tracking-wide">
+                                      {senderRoleLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              <div className={`rounded-2xl px-3.5 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
                                 isMine
-                                  ? 'bg-[#2E5A44] text-white rounded-br-sm'
-                                  : 'bg-white dark:bg-[#18201D] text-slate-800 dark:text-[#EDEDE8] border border-[rgba(0,0,0,0.06)] dark:border-[rgba(255,255,255,0.06)] rounded-bl-sm shadow-xs'
+                                  ? 'bg-[#2E5A44] text-white rounded-br-sm shadow-xs'
+                                  : 'bg-white dark:bg-[#18201D] text-slate-800 dark:text-[#EDEDE8] border border-[rgba(0,0,0,0.08)] dark:border-[rgba(255,255,255,0.08)] rounded-bl-sm shadow-xs'
                               }`}>
                                 {msg.content}
                               </div>
                               <div className={`flex items-center gap-1 mt-0.5 px-1 ${isMine ? 'flex-row-reverse' : ''}`}>
-                                <span className="text-[9px] text-slate-400 dark:text-[#7A8A82]">{formatTime(msg.sentAt)}</span>
+                                <span className="text-[9px] text-slate-400 dark:text-[#7A8A82]">{formatServerTime(msg.sentAt)}</span>
                                 {isMine && (
                                   msg.isRead
                                     ? <CheckCheck size={11} className="text-[#528D6D]" />

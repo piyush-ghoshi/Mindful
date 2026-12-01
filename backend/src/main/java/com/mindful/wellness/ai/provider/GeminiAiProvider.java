@@ -32,7 +32,7 @@ public class GeminiAiProvider implements AiProvider {
     @Value("${gemini.api.url:https://generativelanguage.googleapis.com/v1beta/openai/chat/completions}")
     private String apiUrl;
 
-    @Value("${gemini.api.model:gemini-1.5-flash}")
+    @Value("${gemini.api.model:gemini-2.5-flash}")
     private String model;
 
     @Value("${gemini.api.max-tokens:1024}")
@@ -251,9 +251,21 @@ public class GeminiAiProvider implements AiProvider {
     }
 
     private String executeChatCompletion(ArrayNode messages, double temperature, double topP) {
+        String primaryResult = executeWithModel(model, messages, temperature, topP);
+        if (primaryResult != null) {
+            return primaryResult;
+        }
+        // Fallback if configured model is retired/unavailable on the API tier
+        if (!"gemini-2.0-flash".equalsIgnoreCase(model)) {
+            return executeWithModel("gemini-2.0-flash", messages, temperature, topP);
+        }
+        return null;
+    }
+
+    private String executeWithModel(String targetModel, ArrayNode messages, double temperature, double topP) {
         try {
             ObjectNode requestBody = objectMapper.createObjectNode();
-            requestBody.put("model", model);
+            requestBody.put("model", targetModel);
             requestBody.set("messages", messages);
             requestBody.put("max_tokens", maxTokens);
             requestBody.put("temperature", temperature);
@@ -271,7 +283,7 @@ public class GeminiAiProvider implements AiProvider {
             try (Response response = httpClient.newCall(request).execute()) {
                 if (!response.isSuccessful()) {
                     String errBody = response.body() != null ? response.body().string() : "no body";
-                    log.error("Gemini HTTP error {}: {}", response.code(), errBody);
+                    log.error("Gemini ({}) HTTP error {}: {}", targetModel, response.code(), errBody);
                     return null;
                 }
 
@@ -288,7 +300,7 @@ public class GeminiAiProvider implements AiProvider {
             }
 
         } catch (Exception e) {
-            log.error("Gemini execution failed: {}", e.getMessage());
+            log.error("Gemini ({}) execution failed: {}", targetModel, e.getMessage());
             return null;
         }
     }
@@ -324,3 +336,4 @@ public class GeminiAiProvider implements AiProvider {
         return "Gemini-" + model;
     }
 }
+

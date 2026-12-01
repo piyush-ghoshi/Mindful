@@ -17,6 +17,7 @@ public class MessageDto {
     private UUID conversationId;
     private UUID senderId;
     private String senderName;
+    private String senderRole;
     private UUID receiverId;
     private String content;
     private String messageType;

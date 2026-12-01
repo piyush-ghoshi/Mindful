@@ -15,6 +15,7 @@ export interface MessageDto {
   conversationId: string;
   senderId: string;
   senderName: string;
+  senderRole?: string | null;
   receiverId: string;
   content: string;
   messageType: string;

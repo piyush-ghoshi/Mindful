@@ -1,13 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Bell, X, CheckCheck, CalendarCheck, Heart, MessageSquare, Trophy, AlertTriangle, Loader2 } from 'lucide-react';
 import { apiClient } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { timeAgo } from '../utils/dateUtils';
 
 interface Notification {
   id: string;
   title: string;
   message: string;
   notificationType: string;
+  relatedEntityId?: string;
+  relatedEntityType?: string;
   status: string; // PENDING, SENT, READ
   createdAt: string;
   readAt?: string;
@@ -22,26 +26,31 @@ const TYPE_ICON: Record<string, { icon: React.ElementType; color: string; bg: st
   DEFAULT:     { icon: Bell,          color: 'text-[#586860] dark:text-[#94A39A]',   bg: 'bg-black/5 dark:bg-white/5'   },
 };
 
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+function getIconConfig(type?: string) {
+  const upper = (type ?? 'DEFAULT').toUpperCase();
+  if (TYPE_ICON[upper]) return TYPE_ICON[upper];
+  if (upper.startsWith('APPOINTMENT')) return TYPE_ICON.APPOINTMENT;
+  if (upper.startsWith('MESSAGE')) return TYPE_ICON.MESSAGE;
+  if (upper.startsWith('ALERT') || upper.startsWith('CRISIS')) return TYPE_ICON.ALERT;
+  if (upper.startsWith('ACHIEVEMENT')) return TYPE_ICON.ACHIEVEMENT;
+  if (upper.startsWith('WELLNESS')) return TYPE_ICON.WELLNESS;
+  return TYPE_ICON.DEFAULT;
 }
 
 const NotificationPanel = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [serverUnreadCount, setServerUnreadCount] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const activeUserIdRef = useRef<string | undefined>(user?.id);
+
+  useEffect(() => {
+    activeUserIdRef.current = user?.id;
+  }, [user?.id]);
 
   // Compute unread count scoped strictly to current user's state
   const localUnreadCount = notifications.filter(n => n.status !== 'READ').length;
@@ -64,29 +73,35 @@ const NotificationPanel = () => {
   }, []);
 
   const fetchNotifications = useCallback(async () => {
-    if (!user?.id) {
+    const targetUserId = user?.id;
+    if (!targetUserId) {
       setNotifications([]);
       return;
     }
     setLoading(true);
     try {
       const data = await apiClient.get<Notification[] | { content?: Notification[]; data?: Notification[] }>('/notifications');
+      // Guard against stale response if user switched accounts mid-request
+      if (activeUserIdRef.current !== targetUserId) return;
+
       const list = Array.isArray(data)
         ? data
         : ((data as { content?: Notification[]; data?: Notification[] }).content
             ?? (data as { content?: Notification[]; data?: Notification[] }).data
             ?? []);
-      setNotifications(list.slice(0, 20)); // show latest 20
+      setNotifications(list.slice(0, 20));
       const activeUnread = list.filter(n => n.status !== 'READ').length;
       setServerUnreadCount(activeUnread);
       unreadCountRef.current = activeUnread;
     } catch {
-      // Endpoint may return 404 or empty if no notifications
+      if (activeUserIdRef.current !== targetUserId) return;
       setNotifications([]);
       setServerUnreadCount(0);
       unreadCountRef.current = 0;
     } finally {
-      setLoading(false);
+      if (activeUserIdRef.current === targetUserId) {
+        setLoading(false);
+      }
     }
   }, [user?.id]);
 
@@ -110,12 +125,14 @@ const NotificationPanel = () => {
 
   // Poll unread count periodically for the logged-in user
   useEffect(() => {
-    if (!user?.id) return;
+    const targetUserId = user?.id;
+    if (!targetUserId) return;
 
     const checkCount = async () => {
-      if (document.hidden || !user?.id) return; // Don't poll when tab is hidden or user logged out
+      if (document.hidden || activeUserIdRef.current !== targetUserId) return;
       try {
         const count = await apiClient.get<number>('/notifications/unread/count');
+        if (activeUserIdRef.current !== targetUserId) return;
         if (typeof count === 'number') {
           setServerUnreadCount(count);
           if (count !== unreadCountRef.current) {
@@ -126,10 +143,8 @@ const NotificationPanel = () => {
       } catch { /* ignore */ }
     };
 
-    // Check once after mount
     const initialTimer = setTimeout(checkCount, 2500);
-    // Poll every 60 seconds
-    const interval = setInterval(checkCount, 60000);
+    const interval = setInterval(checkCount, 30000);
 
     return () => {
       clearTimeout(initialTimer);
@@ -148,6 +163,23 @@ const NotificationPanel = () => {
     } catch { /* ignore */ }
   };
 
+  const handleNotificationClick = async (n: Notification) => {
+    if (n.status !== 'READ') {
+      await markAsRead(n.id);
+    }
+    const isCounsellor = user?.role === 'COUNSELLOR';
+    const type = (n.notificationType ?? '').toUpperCase();
+    const entityType = (n.relatedEntityType ?? '').toUpperCase();
+
+    if (type.startsWith('MESSAGE') || entityType === 'CONVERSATION') {
+      setOpen(false);
+      navigate(isCounsellor ? '/counsellor/messages' : '/messages');
+    } else if (type.startsWith('APPOINTMENT') || entityType === 'APPOINTMENT') {
+      setOpen(false);
+      navigate(isCounsellor ? '/counsellor/appointments' : '/appointments');
+    }
+  };
+
   const markAllAsRead = async () => {
     setMarkingAll(true);
     try {
@@ -164,9 +196,6 @@ const NotificationPanel = () => {
     finally { setMarkingAll(false); }
   };
 
-  const getIconConfig = (type: string) =>
-    TYPE_ICON[type?.toUpperCase()] ?? TYPE_ICON.DEFAULT;
-
   return (
     <div className="relative" ref={panelRef}>
       {/* Bell button */}
@@ -177,9 +206,8 @@ const NotificationPanel = () => {
         aria-expanded={open}
       >
         <Bell size={18} className={`transition-colors duration-200 ${open ? 'text-[#2E5A44] dark:text-[#528D6D]' : ''}`} />
-        {/* Unread badge */}
         {unreadCount > 0 && (
-          <span 
+          <span
             className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B35638] text-white text-[10px] font-bold flex items-center justify-center border-2 border-[#FAF8F5] dark:border-[#121615] shadow-xs"
             aria-live="polite"
           >
@@ -239,31 +267,31 @@ const NotificationPanel = () => {
                   <Bell size={20} />
                 </div>
                 <p className="font-serif font-semibold text-[#1C2420] dark:text-[#EDEDE8] text-base">You are all caught up</p>
-                <p className="text-xs text-[#8E9E96] mt-1 max-w-[220px]">
-                  No new notifications at this time. Take a mindful pause.
+                <p className="text-xs text-[#8E9E96] mt-1 max-w-[230px]">
+                  {user?.role === 'COUNSELLOR'
+                    ? 'New student session requests and messages will appear here.'
+                    : 'Session confirmations and counsellor messages will appear here.'}
                 </p>
               </div>
             ) : (
               <div>
                 {notifications.map(n => {
-                  const { icon: Icon, color, bg } = getIconConfig(n.notificationType ?? 'DEFAULT');
+                  const { icon: Icon, color, bg } = getIconConfig(n.notificationType);
                   const isUnread = n.status !== 'READ';
                   return (
                     <div
                       key={n.id}
-                      onClick={() => isUnread && markAsRead(n.id)}
+                      onClick={() => handleNotificationClick(n)}
                       className={`flex gap-3 px-4 py-3.5 cursor-pointer transition-colors ${
                         isUnread
                           ? 'bg-[#2E5A44]/[0.04] dark:bg-[#528D6D]/[0.08] hover:bg-[#2E5A44]/[0.08] dark:hover:bg-[#528D6D]/[0.12]'
                           : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.02]'
                       }`}
                     >
-                      {/* Icon */}
                       <div className={`w-9 h-9 rounded-xl ${bg} flex items-center justify-center flex-shrink-0 mt-0.5`}>
                         <Icon size={16} className={color} />
                       </div>
 
-                      {/* Content */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
                           <p className={`text-xs leading-tight ${isUnread ? 'font-semibold text-[#1C2420] dark:text-[#EDEDE8]' : 'font-medium text-[#586860] dark:text-[#94A39A]'}`}>

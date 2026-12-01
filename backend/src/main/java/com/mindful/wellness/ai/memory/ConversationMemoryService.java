@@ -34,32 +34,44 @@ public class ConversationMemoryService {
 
     /**
      * Assemble full ConversationContext for an ongoing session and new user input.
-     *
-     * @param userId The student's UUID
-     * @param sessionId The active chat session UUID
-     * @param latestUserMessage The newly received user message
-     * @return Assembled ConversationContext ready for LLM consumption
      */
     @Transactional(readOnly = true)
     public ConversationContext buildContext(UUID userId, UUID sessionId, String latestUserMessage) {
-        // 1. Resolve user profile
         User user = userRepository.findById(userId).orElse(null);
         String userName = (user != null && user.getFirstName() != null) ? user.getFirstName() : "Student";
         String language = (user != null && user.getLanguagePreference() != null) ? user.getLanguagePreference() : "en";
 
-        // 2. Resolve session details
         ChatSession session = sessionRepository.findById(sessionId).orElse(null);
         String sessionType = (session != null && session.getSessionType() != null) ? session.getSessionType() : "CASUAL";
         String detectedSeverity = (session != null && session.getDetectedSeverity() != null) ? session.getDetectedSeverity() : "NORMAL";
         Integer highestRisk = (session != null) ? session.getHighestRiskScore() : 0;
 
-        // 3. Resolve dialogue history
         List<ChatMessage> dbMessages = messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId);
-        List<LlmMessage> history = new ArrayList<>();
 
-        // Keep last MAX_MEMORY_TURNS messages
-        int startIndex = Math.max(0, dbMessages.size() - MAX_MEMORY_TURNS);
-        for (int i = startIndex; i < dbMessages.size(); i++) {
+        // ChatService saves the latest user message before calling generateBotReply().
+        // Drop that trailing message from `history` so LLM providers don't receive it twice.
+        int effectiveEnd = dbMessages.size();
+        if (effectiveEnd > 0 && latestUserMessage != null) {
+            ChatMessage tail = dbMessages.get(effectiveEnd - 1);
+            if ("USER".equalsIgnoreCase(tail.getRole())
+                    && latestUserMessage.equals(tail.getContent())) {
+                effectiveEnd--;
+            }
+        }
+
+        // Resolve latest detected mood across recent user messages
+        String currentMood = null;
+        for (int i = dbMessages.size() - 1; i >= 0; i--) {
+            ChatMessage m = dbMessages.get(i);
+            if ("USER".equalsIgnoreCase(m.getRole()) && m.getMoodDetected() != null && !m.getMoodDetected().isBlank()) {
+                currentMood = m.getMoodDetected();
+                break;
+            }
+        }
+
+        List<LlmMessage> history = new ArrayList<>();
+        int startIndex = Math.max(0, effectiveEnd - MAX_MEMORY_TURNS);
+        for (int i = startIndex; i < effectiveEnd; i++) {
             ChatMessage dbMsg = dbMessages.get(i);
             String role = "BOT".equalsIgnoreCase(dbMsg.getRole()) ? "assistant" : "user";
             history.add(LlmMessage.builder()
@@ -77,6 +89,7 @@ public class ConversationMemoryService {
                 .languagePreference(language)
                 .history(history)
                 .latestUserMessage(latestUserMessage)
+                .currentMood(currentMood)
                 .detectedSeverity(detectedSeverity)
                 .highestRiskScore(highestRisk)
                 .build();

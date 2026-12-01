@@ -14,15 +14,20 @@ import {
   type RateLimitInfo,
 } from '../services/chatService';
 import MindBotReport from '../components/MindBotReport';
+import { formatServerTime, parseServerDate } from '../utils/dateUtils';
 
-// ── Markdown-lite renderer (bold + newlines) ─────────────────────────────────
+// ── Markdown-lite renderer (bold + italic + newlines) ────────────────────────
 const renderContent = (text: string) => {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, i) =>
-    part.startsWith('**') && part.endsWith('**')
-      ? <strong key={i} className="font-semibold text-inherit">{part.slice(2, -2)}</strong>
-      : <span key={i}>{part}</span>
-  );
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={i} className="font-semibold text-inherit">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return <em key={i} className="italic opacity-90">{part.slice(1, -1)}</em>;
+    }
+    return <span key={i}>{part}</span>;
+  });
 };
 
 const MessageBubble = ({ msg }: { msg: ChatMessageDto }) => {
@@ -55,7 +60,7 @@ const MessageBubble = ({ msg }: { msg: ChatMessageDto }) => {
         )}
         {msg.createdAt && (
           <p className={`text-[10px] mt-1.5 ${isBot ? 'text-slate-400 dark:text-[#7A8A82]' : 'text-white/60'}`}>
-            {new Date(msg.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+            {formatServerTime(msg.createdAt)}
           </p>
         )}
       </div>
@@ -417,7 +422,7 @@ const MindBotPage = () => {
         <div class="card">
           <div class="watermark">MINDFUL</div>
           <h1>${report.title}</h1>
-          <p class="meta">Patient: ${user?.firstName ?? 'Student'} ${user?.lastName ?? ''} &middot; Date: ${new Date(report.createdAt).toLocaleString()}</p>
+          <p class="meta">Patient: ${user?.firstName ?? 'Student'} ${user?.lastName ?? ''} &middot; Date: ${parseServerDate(report.createdAt).toLocaleString()}</p>
           
           <div class="badge ${report.mentalStateLevel.toLowerCase()}">
             Mental State Level: ${report.mentalStateLevel} &middot; Wellness Score: ${report.wellnessScore}/100

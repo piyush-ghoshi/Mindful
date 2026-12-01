@@ -176,6 +176,7 @@ export class ApiClient {
       const res = await fetch(`${API_BASE_URL}${endpoint}`, {
         method: 'GET',
         headers: await buildHeaders(),
+        cache: 'no-store',
         signal: controller.signal,
       });
       return await this.handleResponse<T>(res);

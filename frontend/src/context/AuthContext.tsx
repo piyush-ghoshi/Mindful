@@ -56,10 +56,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           const [firstName = '', ...rest] = displayName.split(' ');
           const lastName = rest.join(' ');
           const cachedRole = localStorage.getItem(`mindful_role_${fbUser.uid}`) ?? 'STUDENT';
+          const cachedUuid = localStorage.getItem(`mindful_uuid_${fbUser.uid}`);
 
           // ── PERF FIX: Render UI immediately from Firebase + localStorage cache ──
           setUser({
-            id: fbUser.uid,
+            id: cachedUuid || fbUser.uid,
             email: fbUser.email ?? '',
             firstName,
             lastName,
@@ -71,15 +72,28 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           });
           setLoading(false); // Unblock UI immediately — no waiting for backend
 
-          // ── Background sync: fetch backend profile to update role if changed ──
+          // ── Background sync: fetch backend profile (UUID, role, names) ──
           apiClient.get<any>(`/users/${fbUser.uid}`)
             .then((profile) => {
-              if (profile?.role && profile.role !== cachedRole) {
-                localStorage.setItem(`mindful_role_${fbUser.uid}`, profile.role);
-                setUser((prev) =>
-                  prev ? { ...prev, role: profile.role as User['role'] } : null
-                );
+              if (!profile) return;
+              if (profile.id) {
+                localStorage.setItem(`mindful_uuid_${fbUser.uid}`, profile.id);
               }
+              if (profile.role) {
+                localStorage.setItem(`mindful_role_${fbUser.uid}`, profile.role);
+              }
+              setUser((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      id: profile.id || prev.id,
+                      firstName: profile.firstName || prev.firstName,
+                      lastName: profile.lastName ?? prev.lastName,
+                      role: (profile.role || prev.role) as User['role'],
+                      profilePictureUrl: profile.profilePictureUrl || prev.profilePictureUrl,
+                    }
+                  : null
+              );
             })
             .catch((e) => {
               console.warn('Could not fetch user profile from backend, using cached role:', e);

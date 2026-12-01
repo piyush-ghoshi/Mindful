@@ -1,8 +1,6 @@
 package com.mindful.wellness.service;
 
 import com.mindful.wellness.entity.Appointment;
-import com.mindful.wellness.entity.AppointmentStatus;
-import com.mindful.wellness.entity.Notification;
 import com.mindful.wellness.repository.AppointmentRepository;
 import com.mindful.wellness.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -12,15 +10,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
- * Scheduler for appointment reminders.
- * 
- * Automatically sends appointment reminders to students and counsellors
- * 24 hours before scheduled appointments.
- * 
- * Validates: Requirements 6, 27
+ * Scheduler and dispatcher for role-specific appointment notifications.
+ *
+ * Ensures students and counsellors receive distinct, role-appropriate notifications
+ * tailored to what they need to see or do.
  */
 @Service
 @RequiredArgsConstructor
@@ -31,73 +28,54 @@ public class AppointmentReminderScheduler {
     private final NotificationService notificationService;
     private final UserRepository userRepository;
 
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("MMM dd, yyyy");
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm 'UTC'");
+
     /**
-     * Send appointment reminders.
-     * 
-     * Runs every 5 minutes to check for appointments scheduled within the next 24 hours
-     * and sends reminders to both students and counsellors.
-     * 
-     * Validates: Requirements 6, 27
+     * Runs every 5 minutes to send 24-hour reminders for upcoming appointments.
      */
-    @Scheduled(fixedDelay = 300000) // Run every 5 minutes
+    @Scheduled(fixedDelay = 300000)
     @Transactional
     public void sendAppointmentReminders() {
         try {
-            log.info("Starting appointment reminder scheduler");
-
-            // Calculate the time window: 24 hours from now
             LocalDateTime now = LocalDateTime.now();
             LocalDateTime reminderTime = now.plusHours(24);
-            LocalDateTime reminderTimeEnd = reminderTime.plusMinutes(5); // 5-minute window
+            LocalDateTime reminderTimeEnd = reminderTime.plusMinutes(5);
 
-            // Find appointments scheduled within the next 24 hours that haven't been reminded yet
             List<Appointment> upcomingAppointments = appointmentRepository
                     .findAppointmentsForReminder(now, reminderTime, reminderTimeEnd);
-
-            log.info("Found {} appointments for reminders", upcomingAppointments.size());
 
             for (Appointment appointment : upcomingAppointments) {
                 sendReminderForAppointment(appointment);
             }
-
-            log.info("Appointment reminder scheduler completed");
         } catch (Exception e) {
             log.error("Error in appointment reminder scheduler", e);
         }
     }
 
-    /**
-     * Send reminder for a specific appointment.
-     * 
-     * @param appointment the appointment
-     */
     @Transactional
     private void sendReminderForAppointment(Appointment appointment) {
         try {
-            // Get student and counsellor information
-            var student = userRepository.findById(appointment.getStudentId())
-                    .orElse(null);
-            var counsellor = userRepository.findById(appointment.getCounsellorId())
-                    .orElse(null);
+            var student = userRepository.findById(appointment.getStudentId()).orElse(null);
+            var counsellor = userRepository.findById(appointment.getCounsellorId()).orElse(null);
 
             if (student == null || counsellor == null) {
                 log.warn("Student or counsellor not found for appointment {}", appointment.getId());
                 return;
             }
 
-            // Send reminder to student (IN_APP for immediate web visibility + EMAIL for offline outreach)
-            String studentMessage = String.format(
-                    "Reminder: You have an appointment with %s %s on %s at %s",
-                    counsellor.getFirstName(),
-                    counsellor.getLastName(),
-                    appointment.getScheduledStartTime().toLocalDate(),
-                    appointment.getScheduledStartTime().toLocalTime()
-            );
+            String dateStr = appointment.getScheduledStartTime().format(DATE_FMT);
+            String timeStr = appointment.getScheduledStartTime().format(TIME_FMT);
+            String sessionType = formatType(appointment.getAppointmentType());
 
+            // Student reminder
+            String studentMessage = String.format(
+                    "Reminder: Your %s session with Dr. %s %s is coming up on %s (%s).",
+                    sessionType, counsellor.getFirstName(), counsellor.getLastName(), dateStr, timeStr);
             notificationService.createNotification(
                     appointment.getStudentId(),
                     "APPOINTMENT_REMINDER",
-                    "Appointment Reminder",
+                    "Upcoming Wellness Session",
                     studentMessage,
                     "IN_APP",
                     appointment.getId(),
@@ -105,65 +83,51 @@ public class AppointmentReminderScheduler {
                     null
             );
 
-            // Send reminder to counsellor
+            // Counsellor reminder
             String counsellorMessage = String.format(
-                    "Reminder: You have an appointment with %s %s on %s at %s",
-                    student.getFirstName(),
-                    student.getLastName(),
-                    appointment.getScheduledStartTime().toLocalDate(),
-                    appointment.getScheduledStartTime().toLocalTime()
-            );
-
+                    "Reminder: Upcoming %s consultation with student %s %s on %s (%s).",
+                    sessionType, student.getFirstName(), student.getLastName(), dateStr, timeStr);
             notificationService.createNotification(
                     appointment.getCounsellorId(),
                     "APPOINTMENT_REMINDER",
-                    "Appointment Reminder",
+                    "Upcoming Student Consultation",
                     counsellorMessage,
                     "IN_APP",
                     appointment.getId(),
                     "APPOINTMENT",
                     null
             );
-
-            log.info("Sent appointment reminders for appointment {}", appointment.getId());
         } catch (Exception e) {
             log.error("Error sending reminder for appointment {}", appointment.getId(), e);
         }
     }
 
     /**
-     * Send appointment confirmation notifications.
-     * 
-     * Runs when an appointment is created to send confirmation to both parties.
-     * 
-     * @param appointment the newly created appointment
+     * Send initial booking request notifications (status = SCHEDULED / pending confirmation).
      */
     @Transactional
-    public void sendAppointmentConfirmation(Appointment appointment) {
+    public void sendBookingRequested(Appointment appointment) {
         try {
-            var student = userRepository.findById(appointment.getStudentId())
-                    .orElse(null);
-            var counsellor = userRepository.findById(appointment.getCounsellorId())
-                    .orElse(null);
+            var student = userRepository.findById(appointment.getStudentId()).orElse(null);
+            var counsellor = userRepository.findById(appointment.getCounsellorId()).orElse(null);
 
             if (student == null || counsellor == null) {
                 log.warn("Student or counsellor not found for appointment {}", appointment.getId());
                 return;
             }
 
-            // Send confirmation to student
-            String studentMessage = String.format(
-                    "Your appointment with %s %s has been confirmed for %s at %s",
-                    counsellor.getFirstName(),
-                    counsellor.getLastName(),
-                    appointment.getScheduledStartTime().toLocalDate(),
-                    appointment.getScheduledStartTime().toLocalTime()
-            );
+            String dateStr = appointment.getScheduledStartTime().format(DATE_FMT);
+            String timeStr = appointment.getScheduledStartTime().format(TIME_FMT);
+            String sessionType = formatType(appointment.getAppointmentType());
 
+            // Student: booking submitted, awaiting counsellor acceptance
+            String studentMessage = String.format(
+                    "Your %s session request with Dr. %s %s for %s (%s) has been submitted and is awaiting confirmation.",
+                    sessionType, counsellor.getFirstName(), counsellor.getLastName(), dateStr, timeStr);
             notificationService.createNotification(
                     appointment.getStudentId(),
-                    "APPOINTMENT_CONFIRMATION",
-                    "Appointment Confirmed",
+                    "APPOINTMENT_REQUEST",
+                    "Session Request Sent",
                     studentMessage,
                     "IN_APP",
                     appointment.getId(),
@@ -171,99 +135,158 @@ public class AppointmentReminderScheduler {
                     null
             );
 
-            // Send confirmation to counsellor
+            // Counsellor: actionable request from student
             String counsellorMessage = String.format(
-                    "Appointment with %s %s has been confirmed for %s at %s",
-                    student.getFirstName(),
-                    student.getLastName(),
-                    appointment.getScheduledStartTime().toLocalDate(),
-                    appointment.getScheduledStartTime().toLocalTime()
-            );
-
+                    "%s %s requested a %s session on %s (%s). Review and confirm in Appointments.",
+                    student.getFirstName(), student.getLastName(), sessionType, dateStr, timeStr);
             notificationService.createNotification(
                     appointment.getCounsellorId(),
-                    "APPOINTMENT_CONFIRMATION",
-                    "Appointment Confirmed",
+                    "APPOINTMENT_REQUEST",
+                    "New Student Session Request",
                     counsellorMessage,
                     "IN_APP",
                     appointment.getId(),
                     "APPOINTMENT",
                     null
             );
+        } catch (Exception e) {
+            log.error("Error sending booking request notifications for {}", appointment.getId(), e);
+        }
+    }
 
-            log.info("Sent appointment confirmation for appointment {}", appointment.getId());
+    /**
+     * Send confirmation notification to the student when the counsellor confirms the session.
+     */
+    @Transactional
+    public void sendAppointmentConfirmation(Appointment appointment) {
+        try {
+            var student = userRepository.findById(appointment.getStudentId()).orElse(null);
+            var counsellor = userRepository.findById(appointment.getCounsellorId()).orElse(null);
+
+            if (student == null || counsellor == null) {
+                log.warn("Student or counsellor not found for appointment {}", appointment.getId());
+                return;
+            }
+
+            String dateStr = appointment.getScheduledStartTime().format(DATE_FMT);
+            String timeStr = appointment.getScheduledStartTime().format(TIME_FMT);
+            String sessionType = formatType(appointment.getAppointmentType());
+
+            // Notify the student that the counsellor confirmed their session
+            String studentMessage = String.format(
+                    "Dr. %s %s confirmed your %s session for %s (%s).",
+                    counsellor.getFirstName(), counsellor.getLastName(), sessionType, dateStr, timeStr);
+            notificationService.createNotification(
+                    appointment.getStudentId(),
+                    "APPOINTMENT_CONFIRMATION",
+                    "Session Confirmed by Counsellor",
+                    studentMessage,
+                    "IN_APP",
+                    appointment.getId(),
+                    "APPOINTMENT",
+                    null
+            );
+
+            log.info("Sent counsellor confirmation notification to student for appointment {}", appointment.getId());
         } catch (Exception e) {
             log.error("Error sending confirmation for appointment {}", appointment.getId(), e);
         }
     }
 
     /**
-     * Send appointment cancellation notifications.
-     * 
-     * @param appointment the cancelled appointment
+     * Send cancellation notification primarily to the other participant with clear attribution.
      */
     @Transactional
     public void sendAppointmentCancellation(Appointment appointment) {
         try {
-            var student = userRepository.findById(appointment.getStudentId())
-                    .orElse(null);
-            var counsellor = userRepository.findById(appointment.getCounsellorId())
-                    .orElse(null);
+            var student = userRepository.findById(appointment.getStudentId()).orElse(null);
+            var counsellor = userRepository.findById(appointment.getCounsellorId()).orElse(null);
 
             if (student == null || counsellor == null) {
                 log.warn("Student or counsellor not found for appointment {}", appointment.getId());
                 return;
             }
 
-            String cancellationReason = appointment.getCancellationReason() != null 
-                    ? "\nReason: " + appointment.getCancellationReason() 
+            String dateStr = appointment.getScheduledStartTime().format(DATE_FMT);
+            String timeStr = appointment.getScheduledStartTime().format(TIME_FMT);
+            String reasonSuffix = (appointment.getCancellationReason() != null && !appointment.getCancellationReason().isBlank())
+                    ? " Reason: " + appointment.getCancellationReason()
                     : "";
 
-            // Send cancellation to student
-            String studentMessage = String.format(
-                    "Your appointment with %s %s scheduled for %s at %s has been cancelled.%s",
-                    counsellor.getFirstName(),
-                    counsellor.getLastName(),
-                    appointment.getScheduledStartTime().toLocalDate(),
-                    appointment.getScheduledStartTime().toLocalTime(),
-                    cancellationReason
-            );
+            boolean cancelledByStudent = appointment.getCancelledBy() != null
+                    && appointment.getCancelledBy().equals(appointment.getStudentId());
+            boolean cancelledByCounsellor = appointment.getCancelledBy() != null
+                    && appointment.getCancelledBy().equals(appointment.getCounsellorId());
 
-            notificationService.createNotification(
-                    appointment.getStudentId(),
-                    "APPOINTMENT_CANCELLATION",
-                    "Appointment Cancelled",
-                    studentMessage,
-                    "IN_APP",
-                    appointment.getId(),
-                    "APPOINTMENT",
-                    null
-            );
+            if (cancelledByStudent) {
+                // Counsellor needs to know student cancelled
+                String counsellorMsg = String.format(
+                        "Student %s %s cancelled the session scheduled for %s (%s).%s",
+                        student.getFirstName(), student.getLastName(), dateStr, timeStr, reasonSuffix);
+                notificationService.createNotification(
+                        appointment.getCounsellorId(),
+                        "APPOINTMENT_CANCELLATION",
+                        "Session Cancelled by Student",
+                        counsellorMsg,
+                        "IN_APP",
+                        appointment.getId(),
+                        "APPOINTMENT",
+                        null
+                );
+            } else if (cancelledByCounsellor) {
+                // Student needs to know counsellor declined/cancelled
+                String studentMsg = String.format(
+                        "Dr. %s %s is unavailable for your session on %s (%s).%s",
+                        counsellor.getFirstName(), counsellor.getLastName(), dateStr, timeStr, reasonSuffix);
+                notificationService.createNotification(
+                        appointment.getStudentId(),
+                        "APPOINTMENT_CANCELLATION",
+                        "Session Declined / Cancelled",
+                        studentMsg,
+                        "IN_APP",
+                        appointment.getId(),
+                        "APPOINTMENT",
+                        null
+                );
+            } else {
+                // Admin or system cancellation — notify both with role-appropriate wording
+                notificationService.createNotification(
+                        appointment.getStudentId(),
+                        "APPOINTMENT_CANCELLATION",
+                        "Session Cancelled",
+                        String.format("Your session with Dr. %s %s on %s (%s) was cancelled.%s",
+                                counsellor.getFirstName(), counsellor.getLastName(), dateStr, timeStr, reasonSuffix),
+                        "IN_APP",
+                        appointment.getId(),
+                        "APPOINTMENT",
+                        null
+                );
+                notificationService.createNotification(
+                        appointment.getCounsellorId(),
+                        "APPOINTMENT_CANCELLATION",
+                        "Consultation Cancelled",
+                        String.format("Consultation with student %s %s on %s (%s) was cancelled.%s",
+                                student.getFirstName(), student.getLastName(), dateStr, timeStr, reasonSuffix),
+                        "IN_APP",
+                        appointment.getId(),
+                        "APPOINTMENT",
+                        null
+                );
+            }
 
-            // Send cancellation to counsellor
-            String counsellorMessage = String.format(
-                    "Appointment with %s %s scheduled for %s at %s has been cancelled.%s",
-                    student.getFirstName(),
-                    student.getLastName(),
-                    appointment.getScheduledStartTime().toLocalDate(),
-                    appointment.getScheduledStartTime().toLocalTime(),
-                    cancellationReason
-            );
-
-            notificationService.createNotification(
-                    appointment.getCounsellorId(),
-                    "APPOINTMENT_CANCELLATION",
-                    "Appointment Cancelled",
-                    counsellorMessage,
-                    "IN_APP",
-                    appointment.getId(),
-                    "APPOINTMENT",
-                    null
-            );
-
-            log.info("Sent appointment cancellation for appointment {}", appointment.getId());
+            log.info("Sent appointment cancellation notification for appointment {}", appointment.getId());
         } catch (Exception e) {
             log.error("Error sending cancellation for appointment {}", appointment.getId(), e);
         }
+    }
+
+    private String formatType(String appointmentType) {
+        if (appointmentType == null) return "wellness";
+        return switch (appointmentType.toUpperCase()) {
+            case "VIDEO" -> "video";
+            case "PHONE" -> "phone";
+            case "IN_PERSON" -> "in-person";
+            default -> "wellness";
+        };
     }
 }

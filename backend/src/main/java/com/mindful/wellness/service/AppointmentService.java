@@ -64,6 +64,8 @@ public class AppointmentService {
         appointment.setStatus(AppointmentStatus.CONFIRMED);
         Appointment saved = appointmentRepository.save(appointment);
         log.info("Appointment confirmed: {} by counsellor/admin {}", appointmentId, callerId);
+
+        appointmentReminderScheduler.sendAppointmentConfirmation(saved);
         return saved;
     }
 
@@ -186,8 +188,8 @@ public class AppointmentService {
         log.info("Appointment booked successfully. ID: {}, Student: {}, Counsellor: {}, Time: {}",
                 savedAppointment.getId(), studentId, counsellorId, startTime);
 
-        // Send confirmation notifications
-        appointmentReminderScheduler.sendAppointmentConfirmation(savedAppointment);
+        // Send role-appropriate booking request notifications
+        appointmentReminderScheduler.sendBookingRequested(savedAppointment);
 
         return savedAppointment;
     }

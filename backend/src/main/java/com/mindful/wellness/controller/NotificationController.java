@@ -28,13 +28,20 @@ public class NotificationController {
     private final NotificationService notificationService;
     private final AuthUtil authUtil;
 
+    private static org.springframework.http.HttpHeaders noCacheHeaders() {
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.setCacheControl("no-store, no-cache, must-revalidate, max-age=0");
+        headers.setPragma("no-cache");
+        return headers;
+    }
+
     @GetMapping
     public ResponseEntity<List<NotificationDto>> getUserNotifications(Authentication authentication) {
         try {
             UUID userId = authUtil.getUserId(authentication);
             List<NotificationDto> dtos = notificationService.getUserNotifications(userId)
                     .stream().map(this::convertToDto).collect(Collectors.toList());
-            return ResponseEntity.ok(dtos);
+            return ResponseEntity.ok().headers(noCacheHeaders()).body(dtos);
         } catch (Exception e) {
             log.error("Error retrieving notifications", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -47,7 +54,7 @@ public class NotificationController {
             UUID userId = authUtil.getUserId(authentication);
             List<NotificationDto> dtos = notificationService.getUnreadNotifications(userId)
                     .stream().map(this::convertToDto).collect(Collectors.toList());
-            return ResponseEntity.ok(dtos);
+            return ResponseEntity.ok().headers(noCacheHeaders()).body(dtos);
         } catch (Exception e) {
             log.error("Error retrieving unread notifications", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -58,7 +65,8 @@ public class NotificationController {
     public ResponseEntity<Long> getUnreadNotificationCount(Authentication authentication) {
         try {
             UUID userId = authUtil.getUserId(authentication);
-            return ResponseEntity.ok(notificationService.getUnreadNotificationCount(userId));
+            return ResponseEntity.ok().headers(noCacheHeaders())
+                    .body(notificationService.getUnreadNotificationCount(userId));
         } catch (Exception e) {
             log.error("Error retrieving unread notification count", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();

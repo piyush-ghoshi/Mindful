@@ -5,6 +5,7 @@ import com.mindful.wellness.dto.MessageDto;
 import com.mindful.wellness.entity.Conversation;
 import com.mindful.wellness.entity.Message;
 import com.mindful.wellness.entity.User;
+import com.mindful.wellness.entity.UserRole;
 import com.mindful.wellness.repository.ConversationRepository;
 import com.mindful.wellness.repository.MessageRepository;
 import com.mindful.wellness.repository.UserRepository;
@@ -16,14 +17,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
  * Service for private messaging between students and counsellors.
  *
- * Handles conversation creation, message sending, and read-status tracking.
+ * Handles conversation creation, message sending, read-status tracking,
+ * and receiver-scoped in-app notifications.
  */
 @Service
 @RequiredArgsConstructor
@@ -34,29 +38,22 @@ public class MessagingService {
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     /**
      * Send a message from one user to another.
      * Creates a conversation if one does not already exist.
-     *
-     * @param senderId   the sender's user ID
-     * @param receiverId the receiver's user ID
-     * @param content    the message text
-     * @param type       message type (TEXT, IMAGE, FILE)
-     * @return the saved MessageDto
      */
     public MessageDto sendMessage(UUID senderId, UUID receiverId, String content, String type) {
         if (senderId.equals(receiverId)) {
             throw new IllegalArgumentException("Cannot send a message to yourself");
         }
 
-        // Ensure both users exist
         User sender = userRepository.findById(senderId)
                 .orElseThrow(() -> new IllegalArgumentException("Sender not found"));
         userRepository.findById(receiverId)
                 .orElseThrow(() -> new IllegalArgumentException("Receiver not found"));
 
-        // Get or create conversation
         Conversation conversation = conversationRepository.findBetween(senderId, receiverId)
                 .orElseGet(() -> conversationRepository.save(
                         Conversation.builder()
@@ -67,7 +64,6 @@ public class MessagingService {
                                 .build()
                 ));
 
-        // Save message
         Message message = messageRepository.save(Message.builder()
                 .conversationId(conversation.getId())
                 .senderId(senderId)
@@ -78,11 +74,9 @@ public class MessagingService {
                 .isDeleted(false)
                 .build());
 
-        // Update conversation metadata
         conversation.setLastMessageAt(message.getSentAt());
         conversation.setLastMessagePreview(content.length() > 100 ? content.substring(0, 100) + "…" : content);
 
-        // Increment unread count for the receiver
         if (receiverId.equals(conversation.getParticipant1Id())) {
             conversation.setUnreadCount1(conversation.getUnreadCount1() + 1);
         } else {
@@ -90,15 +84,33 @@ public class MessagingService {
         }
         conversationRepository.save(conversation);
 
+        // Notify ONLY the receiver (never the sender)
+        try {
+            String senderLabel = sender.getRole() == UserRole.COUNSELLOR
+                    ? "Dr. " + sender.getFullName()
+                    : sender.getFullName();
+            String preview = content.length() > 80 ? content.substring(0, 80) + "…" : content;
+
+            notificationService.createNotification(
+                    receiverId,
+                    "MESSAGE",
+                    "New message from " + senderLabel,
+                    preview,
+                    "IN_APP",
+                    conversation.getId(),
+                    "CONVERSATION",
+                    null
+            );
+        } catch (Exception e) {
+            log.warn("Failed to create message notification for receiver {}: {}", receiverId, e.getMessage());
+        }
+
         log.info("Message sent from {} to {} in conversation {}", senderId, receiverId, conversation.getId());
-        return toMessageDto(message, sender.getFullName());
+        return toMessageDto(message, sender.getFullName(), sender.getRole().name());
     }
 
     /**
      * Get all conversations for a user, ordered by most recent message.
-     *
-     * @param userId the user's ID
-     * @return list of ConversationDto
      */
     @Transactional(readOnly = true)
     public List<ConversationDto> getConversations(UUID userId) {
@@ -110,14 +122,8 @@ public class MessagingService {
     /**
      * Get paginated messages for a conversation.
      * Also marks all messages as read for the requesting user.
-     *
-     * @param conversationId the conversation ID
-     * @param requestingUserId the user requesting the messages
-     * @param pageable pagination parameters
-     * @return page of MessageDto
      */
     public Page<MessageDto> getMessages(UUID conversationId, UUID requestingUserId, Pageable pageable) {
-        // Verify the user is a participant
         Conversation conversation = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new IllegalArgumentException("Conversation not found"));
 
@@ -126,10 +132,8 @@ public class MessagingService {
             throw new IllegalArgumentException("Access denied: not a participant in this conversation");
         }
 
-        // Mark messages as read
         int marked = messageRepository.markAllAsRead(conversationId, requestingUserId);
         if (marked > 0) {
-            // Reset unread count for this user
             if (requestingUserId.equals(conversation.getParticipant1Id())) {
                 conversation.setUnreadCount1(0);
             } else {
@@ -138,19 +142,23 @@ public class MessagingService {
             conversationRepository.save(conversation);
         }
 
+        // Batch-load both participants once instead of querying per message
+        Map<UUID, User> participants = new HashMap<>();
+        userRepository.findAllById(List.of(conversation.getParticipant1Id(), conversation.getParticipant2Id()))
+                .forEach(u -> participants.put(u.getId(), u));
+
         return messageRepository
                 .findByConversationIdAndIsDeletedFalseOrderBySentAtDesc(conversationId, pageable)
                 .map(m -> {
-                    User sender = userRepository.findById(m.getSenderId()).orElse(null);
-                    return toMessageDto(m, sender != null ? sender.getFullName() : "Unknown");
+                    User sender = participants.get(m.getSenderId());
+                    String name = sender != null ? sender.getFullName() : "Unknown";
+                    String role = sender != null && sender.getRole() != null ? sender.getRole().name() : null;
+                    return toMessageDto(m, name, role);
                 });
     }
 
     /**
      * Soft-delete a message (only the sender can delete their own message).
-     *
-     * @param messageId the message ID
-     * @param requestingUserId the user requesting deletion
      */
     public void deleteMessage(UUID messageId, UUID requestingUserId) {
         Message message = messageRepository.findById(messageId)
@@ -167,12 +175,13 @@ public class MessagingService {
 
     // ── Converters ────────────────────────────────────────────────────────────
 
-    private MessageDto toMessageDto(Message m, String senderName) {
+    private MessageDto toMessageDto(Message m, String senderName, String senderRole) {
         return MessageDto.builder()
                 .id(m.getId())
                 .conversationId(m.getConversationId())
                 .senderId(m.getSenderId())
                 .senderName(senderName)
+                .senderRole(senderRole)
                 .receiverId(m.getReceiverId())
                 .content(m.getContent())
                 .messageType(m.getMessageType())
